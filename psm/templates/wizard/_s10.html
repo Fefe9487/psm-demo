@@ -21,6 +21,7 @@
           <option value="否" {% if fl.get('moc_def')=='否' %}selected{% endif %}>否</option>
         </select>
       </label>
+      <input type="hidden" name="moc_no_case" value="0">
       <label class="chk"><input type="checkbox" name="moc_no_case" value="1" data-gate="moc-case" {% if fl.get('moc_no_case')=='1' %}checked{% endif %}> 制度有了，目前尚無案件</label>
     </div>
     <button type="submit">存頁首</button>
@@ -39,13 +40,13 @@
     <label>變更管理項次 <input name="change_id" data-edit-identity required placeholder="送件時自編，例如 MOC-2026-001"></label>
     <label>變更管理名稱 <input name="name" required></label>
     <label>涉及製程（至少一個，可複選）
-      <select name="process_ids" multiple required>{% for p in processes %}<option value="{{ p.process_id }}">{{ p.process_id }} {{ p.name }}</option>{% endfor %}</select>
+      <select name="process_ids" id="moc-processes" multiple required>{% for p in processes %}<option value="{{ p.process_id }}">{{ p.process_id }} {{ p.name }}</option>{% endfor %}</select>
     </label>
     <label>涉及設備（可複選或留空）
-      <select name="equipment_ids" multiple>{% for e in eq_all %}<option value="{{ e.equipment_id }}">{{ e.equipment_id }} {{ e.name }} / {{ e.process_id }}</option>{% endfor %}</select>
+      <select name="equipment_ids" id="moc-equipment" multiple>{% for e in eq_all %}<option value="{{ e.equipment_id }}" data-process="{{ e.process_id }}">{{ e.equipment_id }} {{ e.name }} / {{ e.process_id }}</option>{% endfor %}</select>
     </label>
     <label>涉及化學品（可複選或留空）
-      <select name="chemical_refs" multiple>{% for c in chemicals %}<option value="{{ c.cas }}|{{ c.process_id }}|{{ c.sds_id }}">{{ c.cas }} {{ c.name }} / {{ c.process_id }} / {{ c.sds_id }}</option>{% endfor %}</select>
+      <select name="chemical_refs" id="moc-chemicals" multiple>{% for c in chemicals %}<option value="{{ c.cas }}|{{ c.process_id }}|{{ c.sds_id }}" data-process="{{ c.process_id }}">{{ c.cas }} {{ c.name }} / {{ c.process_id }} / {{ c.sds_id }}</option>{% endfor %}</select>
     </label>
     <label>預期變更開始時間 <input name="start_time" type="date"></label>
     <label>預定完成時間 <input name="due_date" type="date"></label>

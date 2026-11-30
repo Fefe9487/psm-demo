@@ -908,6 +908,8 @@
     if (form.id === "form-24" && values.process_id) form._loadingEdit = true;
     Object.keys(values).forEach(function (key) {
       if (form.id === "form-24" && key === "equipment_id") return;
+      if (form.id === "form-51" && key === "sop_ids") return;
+      if ((form.id === "form-101" || form.id === "form-121") && (key === "equipment_ids" || key === "chemical_refs")) return;
       setField(form, key, values[key]);
     });
     if (form.id === "form-12" && byId("psi-12-annex-note")) {
@@ -918,6 +920,15 @@
       form.elements.process_id.dispatchEvent(new Event("change"));
       if (values.equipment_id != null) setField(form, "equipment_id", values.equipment_id);
       form._loadingEdit = false;
+    }
+    if (form.id === "form-51" && form.elements.process_id) {
+      form.elements.process_id.dispatchEvent(new Event("change"));
+      if (values.sop_ids != null) setField(form, "sop_ids", values.sop_ids);
+    }
+    if ((form.id === "form-101" || form.id === "form-121") && form.elements.process_ids) {
+      form.elements.process_ids.dispatchEvent(new Event("change"));
+      if (values.equipment_ids != null) setField(form, "equipment_ids", values.equipment_ids);
+      if (values.chemical_refs != null) setField(form, "chemical_refs", values.chemical_refs);
     }
     if (form.id === "form-14") {
       var reactionKinds = namedControl(form, "kinds");
@@ -1795,7 +1806,7 @@
     if (!table || !row) return;
     if (kind === "department") {
       var drow = ensureRow(table, "department", function (cur) { return cur.dept_id === row.dept_id; });
-      fillCells(drow, [row.dept_id, row.name, row.headcount, row.parent_dept_id || ""]);
+      fillCells(drow, [row.dept_id, row.name, row.headcount, row.parent_dept_id || "", row.supervisor || "", row.note || ""]);
       drow.setAttribute("data-json", JSON.stringify(row));
     } else if (kind === "process") {
       var prow = ensureRow(table, "process", function (cur) { return cur.process_id === row.process_id; });
@@ -1871,7 +1882,9 @@
         dept_id: row.dept_id,
         name: row.name,
         headcount: row.headcount,
-        parent_dept_id: row.parent_dept_id || ""
+        parent_dept_id: row.parent_dept_id || "",
+        supervisor: row.supervisor || "",
+        note: row.note || ""
       });
     }
     if (kind === "process") {
@@ -2215,5 +2228,272 @@
     pha24Process.addEventListener("change", filterPha24Equipment);
     filterPha24Equipment();
   }
+  // B3: 1.3-1 overview switches per selected process
+  var ovProcess = byId("ov-process");
+  var ovText = byId("ov-text");
+  if (ovProcess && ovText) {
+    ovProcess.addEventListener("change", function () {
+      var opt = ovProcess.options[ovProcess.selectedIndex];
+      ovText.value = (opt && opt.getAttribute("data-overview")) || "";
+    });
+  }
+
+  // B2: 1.4-1 reaction flags hydrate per selected process (including pick-board boxes)
+  var rxnProcess = byId("rxn-process");
+  if (rxnProcess) {
+    rxnProcess.addEventListener("change", function () {
+      var opt = rxnProcess.options[rxnProcess.selectedIndex];
+      var state = {};
+      try { state = JSON.parse((opt && opt.getAttribute("data-rxn-state")) || "{}"); } catch (err) { state = {}; }
+      var form = rxnProcess.form;
+      if (!form) return;
+      var noProc = byId("rxn-no-proc");
+      if (noProc) noProc.checked = state.no_reaction === "1";
+      var otherInput = byId("rxn-type-other");
+      if (otherInput) otherInput.value = state.other || "";
+      var want = Array.isArray(state.types) ? state.types : [];
+      var boxes = form.querySelectorAll(".pick-board .drag-box");
+      if (boxes.length) {
+        boxes.forEach(function (box) {
+          if (!box._input || box._input.name !== "rxn_types") return;
+          var on = want.indexOf(box._input.value) >= 0;
+          box._input.checked = on;
+          var board = box.closest(".pick-board");
+          var targetZone = board && board.querySelector(on ? ".pick-chosen" : ".pick-pool");
+          if (targetZone) targetZone.appendChild(box);
+          box.classList.toggle("is-chosen", on);
+          if (box._input.value === "其他") paintReactionOther(box, on ? (state.other || "") : "");
+        });
+      } else {
+        form.querySelectorAll('input[name="rxn_types"]').forEach(function (chk) {
+          chk.checked = want.indexOf(chk.value) >= 0;
+        });
+      }
+      applyGates();
+    });
+  }
+
+  // B6: filter SOPs (Ch 5), equipment & chemicals (Ch 10, Ch 12) by selected process(es)
+  function wireProcessFilter(procSelect, childSelects, allowEmptyAll) {
+    if (!procSelect || !childSelects.length) return;
+    function applyFilter() {
+      var selected = [];
+      if (procSelect.multiple) {
+        Array.prototype.forEach.call(procSelect.options, function (opt) {
+          if (opt.selected && opt.value) selected.push(opt.value);
+        });
+      } else if (procSelect.value) {
+        selected.push(procSelect.value);
+      }
+      childSelects.forEach(function (child) {
+        if (!child) return;
+        Array.prototype.forEach.call(child.options, function (opt) {
+          if (!opt.value) return;
+          var pid = opt.getAttribute("data-process") || "";
+          var ok = (!selected.length && allowEmptyAll) || selected.indexOf(pid) >= 0;
+          opt.hidden = !ok;
+          opt.disabled = !ok;
+          if (!ok && opt.selected) opt.selected = false;
+        });
+        if (child._refreshPick) child._refreshPick();
+      });
+    }
+    procSelect.addEventListener("change", applyFilter);
+    applyFilter();
+  }
+  wireProcessFilter(byId("course-process"), [byId("course-sops")], false);
+  wireProcessFilter(byId("moc-processes"), [byId("moc-equipment"), byId("moc-chemicals")], true);
+  wireProcessFilter(byId("emg-processes"), [byId("emg-equipment"), byId("emg-chemicals")], true);
+
+  // 表1.0-1 site summary toggle
+  var editSiteBtn = byId("lw-edit-site-btn");
+  var siteEditorForm = byId("form-site");
+  if (editSiteBtn && siteEditorForm) {
+    editSiteBtn.addEventListener("click", function () {
+      var opening = siteEditorForm.hidden;
+      siteEditorForm.hidden = !opening;
+      editSiteBtn.setAttribute("aria-expanded", opening ? "true" : "false");
+      editSiteBtn.textContent = opening ? "收合編輯場所資料" : "編輯場所資料";
+      if (opening) siteEditorForm.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  }
+
+  // 凌網 style: collapsible sidebar + collapsible top stepper + sub-table pagination
+  var layoutEl = document.querySelector(".layout");
+  var sidebarToggle = byId("sidebar-toggle");
+  if (layoutEl && sidebarToggle) {
+    try {
+      if (localStorage.getItem("psm-lw-sidebar-collapsed") === "1") {
+        layoutEl.classList.add("sidebar-collapsed");
+      }
+    } catch (err) {}
+    sidebarToggle.addEventListener("click", function () {
+      var collapsed = layoutEl.classList.toggle("sidebar-collapsed");
+      sidebarToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      try { localStorage.setItem("psm-lw-sidebar-collapsed", collapsed ? "1" : "0"); } catch (err) {}
+    });
+  }
+
+  var wizardRoot = document.querySelector(".wizard");
+  var navExpanded = byId("lw-nav-expanded");
+  var navCompact = byId("lw-nav-compact");
+  var navCollapseBtn = byId("lw-nav-collapse");
+  var navExpandBtn = byId("lw-nav-expand");
+  if (navExpanded && navCompact) {
+    function setNavCollapsed(collapsed) {
+      navExpanded.hidden = collapsed;
+      navCompact.hidden = !collapsed;
+      try { localStorage.setItem("psm-lw-nav-collapsed", collapsed ? "1" : "0"); } catch (err) {}
+    }
+    try {
+      if (localStorage.getItem("psm-lw-nav-collapsed") === "1") setNavCollapsed(true);
+    } catch (err) {}
+    if (navCollapseBtn) navCollapseBtn.addEventListener("click", function () { setNavCollapsed(true); });
+    if (navExpandBtn) navExpandBtn.addEventListener("click", function () { setNavCollapsed(false); });
+  }
+
+  var subSections = wizardRoot ? Array.from(wizardRoot.querySelectorAll(".lw-subtable")) : [];
+  if (wizardRoot && subSections.length) {
+    var stepNum = wizardRoot.getAttribute("data-step") || "1";
+    var subnavBar = byId("lw-subnav-tabs");
+    var subSelect = byId("lw-compact-sub");
+    var pagerWrap = byId("lw-subtable-pager");
+    var prevBtn = byId("lw-sub-prev");
+    var nextBtn = byId("lw-sub-next");
+    var counterEl = byId("lw-sub-counter");
+    var compactPrev = byId("lw-compact-prev");
+    var compactNext = byId("lw-compact-next");
+    var compactCounter = byId("lw-compact-counter");
+    var expandAllBtn = byId("lw-expand-all");
+    var activeRefEl = byId("lw-active-ref");
+    var activeSubtitleEl = byId("lw-active-subtitle");
+    var activeIdx = 0;
+    var expandAll = false;
+    var storeKey = "psm-lw-sub-" + stepNum;
+    var expandKey = "psm-lw-expand-" + stepNum;
+
+    function targetIndexFromHash() {
+      if (!location.hash || location.hash.length < 2) return -1;
+      var target = null;
+      try { target = document.getElementById(location.hash.slice(1)); } catch (err) { target = null; }
+      if (!target) return -1;
+      var sec = target.closest(".lw-subtable");
+      return sec ? subSections.indexOf(sec) : -1;
+    }
+
+    try {
+      expandAll = sessionStorage.getItem(expandKey) === "1";
+      var savedKey = sessionStorage.getItem(storeKey);
+      if (savedKey) {
+        var found = subSections.findIndex(function (s) { return s.getAttribute("data-sub-key") === savedKey; });
+        if (found >= 0) activeIdx = found;
+      }
+    } catch (err) {}
+    var hashIdx = targetIndexFromHash();
+    if (hashIdx >= 0) activeIdx = hashIdx;
+
+    if (subnavBar) {
+      subnavBar.replaceChildren();
+      subSections.forEach(function (sec, idx) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "lw-subtab";
+        btn.dataset.subIdx = String(idx);
+        var titleSpan = document.createElement("span");
+        titleSpan.textContent = sec.getAttribute("data-sub-title") || "";
+        btn.appendChild(titleSpan);
+        var ref = sec.getAttribute("data-sub-ref");
+        if (ref) {
+          var badge = document.createElement("span");
+          badge.className = "lw-subtab-ref";
+          badge.textContent = ref;
+          btn.appendChild(badge);
+        }
+        btn.addEventListener("click", function () {
+          selectSub(idx, true);
+        });
+        subnavBar.appendChild(btn);
+      });
+    }
+    if (subSelect) {
+      subSelect.replaceChildren();
+      subSections.forEach(function (sec, idx) {
+        var opt = document.createElement("option");
+        opt.value = String(idx);
+        var ref = sec.getAttribute("data-sub-ref");
+        opt.textContent = (ref ? ref + " " : "") + (sec.getAttribute("data-sub-title") || "");
+        subSelect.appendChild(opt);
+      });
+      subSelect.hidden = subSections.length <= 1;
+      subSelect.addEventListener("change", function () {
+        selectSub(parseInt(subSelect.value, 10) || 0, true);
+      });
+    }
+
+    function renderSubState() {
+      var total = subSections.length;
+      if (activeIdx < 0 || activeIdx >= total) activeIdx = 0;
+      var cur = subSections[activeIdx];
+      subSections.forEach(function (sec, idx) {
+        sec.classList.toggle("lw-sub-hidden", !expandAll && idx !== activeIdx);
+      });
+      if (subnavBar) {
+        subnavBar.querySelectorAll(".lw-subtab").forEach(function (btn, idx) {
+          btn.classList.toggle("on", idx === activeIdx);
+          btn.setAttribute("aria-pressed", idx === activeIdx ? "true" : "false");
+        });
+      }
+      if (subSelect) subSelect.value = String(activeIdx);
+      if (activeRefEl) {
+        var ref = cur.getAttribute("data-sub-ref") || "";
+        activeRefEl.textContent = ref;
+        activeRefEl.hidden = !ref;
+      }
+      if (activeSubtitleEl) {
+        activeSubtitleEl.textContent = cur.getAttribute("data-sub-title") || "";
+      }
+      var countText = (activeIdx + 1) + " / " + total;
+      if (counterEl) counterEl.textContent = countText;
+      if (compactCounter) compactCounter.textContent = countText;
+      [prevBtn, compactPrev].forEach(function (b) { if (b) b.disabled = activeIdx <= 0; });
+      [nextBtn, compactNext].forEach(function (b) { if (b) b.disabled = activeIdx >= total - 1; });
+      if (pagerWrap) pagerWrap.hidden = total <= 1;
+      if (expandAllBtn) {
+        expandAllBtn.textContent = expandAll ? "僅顯示目前子表" : ("展開全部 " + total + " 項清單");
+        expandAllBtn.classList.toggle("on", expandAll);
+      }
+      var legacyIdx = byId("chapter-index");
+      if (legacyIdx) legacyIdx.hidden = true;
+    }
+
+    function selectSub(idx, scrollIfExpanded) {
+      activeIdx = Math.max(0, Math.min(subSections.length - 1, idx));
+      try { sessionStorage.setItem(storeKey, subSections[activeIdx].getAttribute("data-sub-key") || ""); } catch (err) {}
+      renderSubState();
+      if (expandAll && scrollIfExpanded) {
+        subSections[activeIdx].scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+
+    [prevBtn, compactPrev].forEach(function (b) {
+      if (b) b.addEventListener("click", function () { selectSub(activeIdx - 1, true); });
+    });
+    [nextBtn, compactNext].forEach(function (b) {
+      if (b) b.addEventListener("click", function () { selectSub(activeIdx + 1, true); });
+    });
+    if (expandAllBtn) {
+      expandAllBtn.addEventListener("click", function () {
+        expandAll = !expandAll;
+        try { sessionStorage.setItem(expandKey, expandAll ? "1" : "0"); } catch (err) {}
+        renderSubState();
+      });
+    }
+    window.addEventListener("hashchange", function () {
+      var idx = targetIndexFromHash();
+      if (idx >= 0) selectSub(idx, true);
+    });
+    renderSubState();
+  }
+
   applyGates();
 })();

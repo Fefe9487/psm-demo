@@ -7,7 +7,7 @@
 {% set inspect_methods = inspect_methods if inspect_methods is defined else [] %}
 <p class="note">材質類別與選用材質來自表1.6-1，此處不可另填。本署「設備管線劣化機制查詢」要先有材質類別、表1.5 操作溫度與內容物，才可到查詢頁勾選介質發生條件、保溫等。查詢結果僅作建議，由人填損壞機制，不連線匯入、不代替風險評分。設備八類與六大類之對應：壓力容器與儲槽；管線系統對管線(包括管線組件如閥)；釋放及排放系統對釋放及排放系統和設備；緊急停車系統；控制系統對控制系統（包括監測設備、感應器，警報及連鎖系統）；動力來源／泵浦對泵浦(轉動設備)；裝卸及輸送、其他由人員歸入六類之一。</p>
 <p><a class="btn secondary" href="https://psm.osha.gov.tw/hwripsm/public/viewDamageMechanismNote.action" target="_blank" rel="noopener noreferrer">設備管線劣化機制查詢（另開新分頁）</a></p>
-<section class="sec">
+<section class="sec lw-subtable" data-sub-key="8.1" data-sub-title="安全關鍵設備篩選與檢查保養計畫" data-sub-ref="表8.1-1">
   <h3>挑選安全關鍵設備並安排檢查保養 <small class="table-ref">表8.1-1</small></h3>
   <p class="note">完整設備清單須逐台判定安全關鍵性。填「否」須留下依據；填「是」後，仍須在下方填檢查測試明細與失效率。即使全部填否，也須逐台確認。</p>
   <form class="card" method="post" action="/wizard/flags">
@@ -30,6 +30,7 @@
     <label>判定依據（填否必填） <input name="basis" data-error-terms="依據"></label>
     <button type="submit">儲存設備篩選</button>
   </form>
+  <div data-panel="mi-none" data-show="0">
   {% include "wizard/_mi_plan_editor.html" %}
   <h4>書面程序及檢查測試紀錄</h4>
   <table class="data">
@@ -52,7 +53,7 @@
   </form>
   </div>
 </section>
-<section class="sec" data-panel="mi-none" data-show="0">
+<section class="sec lw-subtable" data-sub-key="8.2" data-sub-title="安全關鍵性設備失效率統計" data-sub-ref="表8.2-1" data-panel="mi-none" data-show="0">
   <h3>計算安全關鍵設備的失效率 <small class="table-ref">表8.2-1</small></h3>
   <p class="note">只列附表8.1-1 已篩選為是的設備。失效率＝失效事件數÷累計使用時間×1,000,000（次/百萬小時）。運行時間為零時不計算並須填原因；缺少原始資料時改用下方「資料不足」表單，不要填虛構的零值。資料不足會留待人工確認。</p>
   {% if not mi_detail_equipment %}<p class="note">先在上方確認安全關鍵設備的檢查項目，才能填寫失效率。</p>{% endif %}

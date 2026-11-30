@@ -27,11 +27,11 @@
     <label>再次訓練頻率 <input name="refresh_every" placeholder="例如每年" required></label>
     <label>再次訓練時數 <input name="refresh_hours" type="number" min="0.01" step="any" required></label>
     <label>所屬製程
-      <select name="process_id" required>{% for p in processes %}<option value="{{ p.process_id }}">{{ p.process_id }} {{ p.name }}</option>{% endfor %}</select>
+      <select name="process_id" id="course-process" required>{% for p in processes %}<option value="{{ p.process_id }}">{{ p.process_id }} {{ p.name }}</option>{% endfor %}</select>
     </label>
     <label>關聯操作程序（可多選同製程 SOP）
-      <select name="sop_ids" multiple size="5">
-        {% for s in sops %}<option value="{{ s.sop_id }}">{{ s.process_id }}／{{ s.sop_id }} {{ s.title }}</option>{% endfor %}
+      <select name="sop_ids" id="course-sops" multiple size="5">
+        {% for s in sops %}<option value="{{ s.sop_id }}" data-process="{{ s.process_id }}">{{ s.process_id }}／{{ s.sop_id }} {{ s.title }}</option>{% endfor %}
       </select>
     </label>
     <label>未關聯 SOP 的理由 <input name="no_sop_reason" placeholder="例：共通安全衛生課程"></label>

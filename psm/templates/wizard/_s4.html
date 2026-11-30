@@ -1,5 +1,5 @@
 {% set fl = flags if flags is defined else {} %}
-<section class="sec">
+<section class="sec lw-subtable" data-sub-key="4.1" data-sub-title="標準作業程序清單" data-sub-ref="表4.1-1">
   <h3>為設備建立標準作業程序 <small class="table-ref">表4.1-1</small></h3>
   <p class="note">先選製程，再選這份程序實際涵蓋的設備；一份程序可涵蓋多台設備及多種設備類型。同編號可重新儲存以修正關聯；舊資料須由人員核對後重新儲存。</p>
   <table class="data">
@@ -39,10 +39,11 @@
     <button type="submit">儲存 SOP</button>
   </form>
 </section>
-<section class="sec">
+<section class="sec lw-subtable" data-sub-key="4.2" data-sub-title="臨時操作程序" data-sub-ref="表4.2-1">
   <h3>記錄臨時操作方式 <small class="table-ref">表4.2-1</small></h3>
   <form class="card" method="post" action="/wizard/flags">
     <input type="hidden" name="step" value="4">
+    <input type="hidden" name="sop_no_temp" value="0">
     <label class="chk"><input type="checkbox" name="sop_no_temp" value="1" data-gate="sop-temp" {% if fl.get('sop_no_temp')=='1' %}checked{% endif %}> 無臨時操作</label>
     <button type="submit">存聲明</button>
   </form>
@@ -65,7 +66,7 @@
     <button type="submit">新增 4.2</button>
   </form>
 </section>
-<section class="sec">
+<section class="sec lw-subtable" data-sub-key="4.3" data-sub-title="緊急停車條件與操作程序" data-sub-ref="表4.3-1">
   <h3>說明緊急停車與處置方式 <small class="table-ref">表4.3-1</small></h3>
   <p class="note">緊急停車條件與緊急操作寫在同一張表。設備編號選表1.0-3，帶出名稱、類型及所屬製程。連鎖可後補表1.10-1。</p>
   <table class="data">
@@ -88,7 +89,7 @@
     <button type="submit">新增 4.3</button>
   </form>
 </section>
-<section class="sec">
+<section class="sec lw-subtable" data-sub-key="4.4" data-sub-title="製程操作界限管理表" data-sub-ref="表4.4-1">
   <h3>設定安全操作界限 <small class="table-ref">表4.4-1</small></h3>
   <p class="note">依表1.5-1 的壓力、溫度、流量或組成界限逐項建立。超上限與低於下限須各自寫偏移後果和矯正程序；某方向不適用時寫具體理由。舊式合併列保留顯示，但須刪除後重填。</p>
   <table class="data">

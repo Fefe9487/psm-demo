@@ -21,15 +21,38 @@
   <h3>先建立後續章節會用到的基本資料</h3>
   <p class="note">先建立場所與部門，再建立製程、設備、化學品及區域；後面的欄位就能從清單選取，避免名稱不一致。<strong>按「編輯」可修改，按「刪除」會同步處理關聯資料。</strong>化學品可自行新增 CAS 與品名；法規清單有列的物質才會帶入規定數量。</p>
 
+  <section class="sec lw-subtable" data-sub-key="1.0-1" data-sub-title="場所與部門" data-sub-ref="表1.0-1">
   <h3>填寫場所資料並建立部門 <small class="table-ref">表1.0-1</small></h3>
-  <p class="note">場所是甲類範圍的邊界。第一次填報先建立部門，再供製程及設備選取。組織系統圖以附件上傳。</p>
-  <form class="grid card" method="post" action="/wizard/1">
+  <p class="note">場所是甲類範圍的邊界。第一次填報先建立部門，再供製程及設備選取。組織系統圖以附件上傳並登錄日期。</p>
+  {% if wsite %}
+  <div class="lw-site-summary card">
+    <div class="lw-subcard-head">
+      <strong>場所基本申報資料 <span class="lw-pill-ref">表1.0-1</span></strong>
+      <button type="button" class="secondary lw-toggle-site" id="lw-edit-site-btn" aria-expanded="false" aria-controls="form-site">編輯場所資料</button>
+    </div>
+    <dl class="lw-kv-grid">
+      <div><dt>事業單位名稱</dt><dd>{{ wsite.company_name }}</dd></div>
+      <div><dt>場所名稱</dt><dd>{{ wsite.site_name }}</dd></div>
+      <div><dt>申請義務人</dt><dd>{{ wsite.applicant_name }}</dd></div>
+      <div><dt>申報邊界（範圍）</dt><dd>{{ wsite.scope }}</dd></div>
+      <div><dt>場所勞工人數</dt><dd>{{ wsite.worker_count }} 人</dd></div>
+      <div><dt>評估基準日</dt><dd>{{ wsite.assessment_base_date }}</dd></div>
+      <div><dt>場所勞工人數區分說明</dt><dd>{{ wsite.worker_count_note or '—' }}</dd></div>
+      <div><dt>場所組織系統圖</dt><dd>{% if wsite_org_uploaded %}<span class="lw-file-ok">{{ wsite.org_chart_name or '已上傳組織圖' }}</span>{% elif wsite.org_chart_name %}{{ wsite.org_chart_name }}（待上傳檔案）{% else %}<span class="muted">尚未上傳</span>{% endif %}{% if wsite.org_chart_date %} <span class="muted">（修訂日期：{{ wsite.org_chart_date }}）</span>{% endif %}</dd></div>
+    </dl>
+  </div>
+  {% endif %}
+  <form class="grid card" method="post" action="/wizard/1" enctype="multipart/form-data" id="form-site" {% if wsite %}hidden{% endif %}>
     <label>事業單位名稱 <input name="company_name" value="{{ wsite.company_name if wsite else pf.get('company_name', '') }}" required></label>
     <label>場所名稱 <input name="site_name" value="{{ wsite.site_name if wsite else pf.get('site_name', '') }}" required></label>
     <label>範圍 <input name="scope" value="{{ wsite.scope if wsite else pf.get('scope', '') }}" required></label>
     <label>申請義務人 <input name="applicant_name" value="{{ wsite.applicant_name if wsite else pf.get('applicant_name', '') }}" required></label>
     <label>場所勞工人數 <input name="worker_count" type="number" min="1" value="{{ wsite.worker_count if wsite else pf.get('worker_count', '') }}" required></label>
     <label>評估基準日 <input name="assessment_base_date" type="date" value="{{ wsite.assessment_base_date if wsite else pf.get('assessment_base_date', '') }}" required></label>
+    <label class="span-all">場所勞工人數區分說明（選填） <input name="worker_count_note" value="{{ wsite.worker_count_note if wsite else '' }}" placeholder="例如：廠區自僱正職勞工 95 人，常駐承攬商勞工 25 人"></label>
+    <label>場所組織系統圖名稱 <input name="org_chart_name" value="{{ wsite.org_chart_name if wsite else '' }}" placeholder="留白則採上傳檔名"></label>
+    <label>組織系統圖修訂日期 <input name="org_chart_date" type="date" value="{{ wsite.org_chart_date if wsite else '' }}"></label>
+    <label>上傳場所組織系統圖 <input type="file" name="org_chart_file"></label>
     <label class="chk"><input type="checkbox" name="declare_no_incident_5y" {% if wsite and wsite.declare_no_incident_5y %}checked{% endif %}> 近五年事故 0 件</label>
     {% set absent_types = (wsite.declare_no_equipment_types if wsite else '').split(',') %}
     {% set used_types = equipment|map(attribute='equipment_type')|list %}
@@ -44,28 +67,33 @@
     <button type="submit">存場所</button>
   </form>
 
+  <h4>部門清單（後續製程、設備維護、稽核一律引用此處部門編號） <small class="table-ref">表1.0-1</small></h4>
   <div class="table-wrap">
   <table class="data">
-    <tr><th>部門編號</th><th>名稱</th><th>人數</th><th>上級</th></tr>
+    <tr><th>部門編號</th><th>部門名稱</th><th>部門人數</th><th>上級部門</th><th>部門主管</th><th>備註（承攬商等）</th></tr>
     {% for d in departments %}
     <tr data-edit="department" data-json="{{ d | tojson | forceescape }}">
-      <td>{{ d.dept_id }}</td><td>{{ d.name }}</td><td>{{ d.headcount if d.headcount is not none else '' }}</td><td>{{ d.parent_dept_id or '' }}</td>
+      <td>{{ d.dept_id }}</td><td>{{ d.name }}</td><td>{{ d.headcount if d.headcount is not none else '' }}</td><td>{{ d.parent_dept_id or '' }}</td><td>{{ d.supervisor or '' }}</td><td>{{ d.note or '' }}</td>
     </tr>
     {% else %}
-    <tr><td colspan="4" class="muted">尚未建立部門</td></tr>
+    <tr><td colspan="6" class="muted">尚未建立部門</td></tr>
     {% endfor %}
   </table>
   </div>
   <form class="grid card" method="post" action="/wizard/1/dept" id="form-department" data-add-label="新增部門" data-edit-label="更新部門">
     <label>部門編號 <input name="dept_id" required value="{{ pf.get('dept_id','') }}"></label>
-    <label>名稱 <input name="name" required value="{{ pf.get('dept_name','') }}"></label>
+    <label>部門名稱 <input name="name" required value="{{ pf.get('dept_name','') }}"></label>
     <label>部門人數 <input name="headcount" type="number" min="0" value="0"></label>
     <label>上級部門
       <select name="parent_dept_id"><option value="">（無）</option>{% for d in departments %}<option value="{{ d.dept_id }}">{{ d.dept_id }} {{ d.name }}</option>{% endfor %}</select>
     </label>
+    <label>部門主管 <input name="supervisor" placeholder="選填"></label>
+    <label>備註說明 <input name="note" placeholder="如：含輪班人員、常駐承攬等"></label>
     <button type="submit">新增部門</button>
   </form>
+  </section>
 
+  <section class="sec lw-subtable" data-sub-key="1.0-2" data-sub-title="製程清單" data-sub-ref="表1.0-2">
   <h3>建立製程與操作部門的關係 <small class="table-ref">表1.0-2</small></h3>
   <div class="table-wrap">
   <table class="data">
@@ -102,6 +130,8 @@
     <button type="submit">新增製程</button>
   </form>
 
+  </section>
+  <section class="sec lw-subtable" data-sub-key="1.0-3" data-sub-title="設備清單" data-sub-ref="表1.0-3">
   <h3>登錄設備及維護部門 <small class="table-ref">表1.0-3</small></h3>
   <div class="table-wrap">
   <table class="data">
@@ -151,6 +181,8 @@
     <button type="submit">新增設備</button>
   </form>
 
+  </section>
+  <section class="sec lw-subtable" data-sub-key="1.0-4" data-sub-title="化學品清單" data-sub-ref="表1.0-4">
   <h3>登錄製程使用的化學品與成分 <small class="table-ref">表1.0-4</small></h3>
   <p class="note">此處先建立化學品身分、SDS、製程功能及成分比例，數量統一到下方表1.1 填寫。點列可改該筆；相態、成分或水溶液別更新後，表1.1、1.2 依最新資料帶入。</p>
   <p class="note">純物質一列一筆；混合物逐列填成分與重量百分比。常用狀況相態必填，水溶液別請依 SDS 確認。氯化氫、氟化氫的水溶液不列入甲類數量認定；無水液化或相態不明者標示待確認，液態不直接視為水溶液。</p>
@@ -260,6 +292,8 @@
     <button type="submit">新增化學品列</button>
   </form>
 
+  </section>
+  <section class="sec lw-subtable" data-sub-key="1.0-5" data-sub-title="廠區區域" data-sub-ref="表1.0-5">
   <h3>劃分廠區區域並關聯設備與化學品 <small class="table-ref">表1.0-5</small></h3>
   <p class="note">設備與化學品建好後再到這裡關聯。方塊用滑鼠按住拖到右側「已選」，已選會留成深色方塊，列表也看得到。點一下方塊同樣可以移過去。設備所在區域在本表勾選，不要在設備列另填所在區域。集合點供緊急應變選取。</p>
   <div class="table-wrap">
@@ -336,11 +370,12 @@
     <label>訪客人數 <input name="visitor_count" type="number" min="0" value="0"></label>
     <button type="submit">新增區域</button>
   </form>
+  </section>
 </div>
 
 {% include "wizard/_stock_11.html" %}
 
-<section class="sec">
+<section class="sec lw-subtable" data-sub-key="1.2-1" data-sub-title="高度危害化學品清單與危害" data-sub-ref="表1.2-1">
   <h3>確認高度危害化學品及其危害 <small class="table-ref">表1.2-1</small></h3>
   <p class="note">先完成表1.0-4 的化學品與成分，再確認表1.1 的來源存量。此處選已有 CAS＋製程，數量判定依表1.1 已確認存量及表1.0-4 的成分比例計算；未填存量時顯示待確認。法定門檻統一為 kg。操作相態及水溶液別依表1.0-4 帶入；物理／健康危害與物化資料請依本場所 SDS 確認。</p>
   <div class="table-wrap">
@@ -415,16 +450,18 @@
   </details>
 </section>
 
-<section class="sec">
+<section class="sec lw-subtable" data-sub-key="1.3-1" data-sub-title="製造流程方塊圖" data-sub-ref="表1.3-1">
   <h3>建立流程方塊並說明製造步驟 <small class="table-ref">表1.3-1</small></h3>
   <p class="note">每條製程最多 15 個步驟。點選方塊即可修改內容和連接。</p>
-  <form class="card" method="post" action="/wizard/flags">
+  {% set active_ov_pid = fl.get('ov_process') if fl.get('ov_process') in (processes|map(attribute='process_id')|list) else (processes[0].process_id if processes else '') %}
+  {% set active_ov_row = (processes | selectattr('process_id', 'equalto', active_ov_pid) | list | first) if active_ov_pid else None %}
+  <form class="card" method="post" action="/wizard/flags" id="form-13-overview">
     <input type="hidden" name="step" value="1">
     <label>所屬製程
-      <select name="ov_process">{% for p in processes %}<option value="{{ p.process_id }}" {% if fl.get('ov_process')==p.process_id %}selected{% endif %}>{{ p.process_id }} {{ p.name }}</option>{% endfor %}</select>
+      <select name="ov_process" id="ov-process">{% for p in processes %}<option value="{{ p.process_id }}" data-overview="{{ (p.overview or fl.get('overview:' ~ p.process_id, '')) | e }}" {% if active_ov_pid==p.process_id %}selected{% endif %}>{{ p.process_id }} {{ p.name }}</option>{% endfor %}</select>
     </label>
     <label>製程概述（文字）
-      <textarea name="overview" rows="3">{{ fl.get('overview','') }}</textarea>
+      <textarea name="overview" id="ov-text" rows="3">{{ (active_ov_row.overview if active_ov_row else '') or fl.get('overview:' ~ active_ov_pid, '') or fl.get('overview', '') }}</textarea>
     </label>
     <button type="submit">存概述</button>
   </form>
@@ -492,26 +529,30 @@
   <script type="application/json" id="flow-seed">{{ blocks_15 | tojson }}</script>
 </section>
 
-<section class="sec">
+<section class="sec lw-subtable" data-sub-key="1.4-1" data-sub-title="主要反應種類及化學反應式" data-sub-ref="表1.4-1">
   <h3>記錄製程中的化學反應 <small class="table-ref">表1.4-1</small></h3>
+  {% set rxn_proc_flags = rxn_proc_flags if rxn_proc_flags is defined else {} %}
+  {% set rxn_first_pid = processes[0].process_id if processes else '' %}
+  {% set rxn_first = rxn_proc_flags.get(rxn_first_pid, {}) %}
   <form class="card" method="post" action="/wizard/flags">
     <input type="hidden" name="step" value="1">
     <input type="hidden" name="no_reaction" value="0">
-    <label class="chk"><input type="checkbox" name="no_reaction" value="1" {% if fl.get('no_reaction')=='1' %}checked{% endif %}> 本場所製程均無化學反應</label>
+    <label class="chk"><input type="checkbox" name="no_reaction" value="1" data-gate="rxn-site" {% if fl.get('no_reaction')=='1' %}checked{% endif %}> 本場所製程均無化學反應</label>
     <button type="submit">存場所聲明</button>
   </form>
-  <form class="card" method="post" action="/wizard/flags">
+  <div data-panel="rxn-site" data-show="0">
+  <form class="card" method="post" action="/wizard/flags" id="form-14-flags">
     <input type="hidden" name="step" value="1">
     <label>所屬製程
-      <select name="rxn_process">{% for p in processes %}<option value="{{ p.process_id }}">{{ p.process_id }} {{ p.name }}{% if p.has_chemical_reaction %}（有反應）{% endif %}</option>{% endfor %}</select>
+      <select name="rxn_process" id="rxn-process">{% for p in processes %}<option value="{{ p.process_id }}" data-rxn-state="{{ rxn_proc_flags.get(p.process_id, {}) | tojson | forceescape }}">{{ p.process_id }} {{ p.name }}{% if p.has_chemical_reaction %}（有反應）{% endif %}</option>{% endfor %}</select>
     </label>
-    <label class="chk"><input type="checkbox" name="no_reaction_proc" value="1" data-gate="rxn-on" {% if fl.get('no_reaction_proc')=='1' %}checked{% endif %}> 本製程無化學反應</label>
+    <label class="chk"><input type="checkbox" name="no_reaction_proc" id="rxn-no-proc" value="1" data-gate="rxn-on" {% if rxn_first.get('no_reaction')=='1' %}checked{% endif %}> 本製程無化學反應</label>
     <div data-panel="rxn-on" data-show="0" hidden>
     <p class="note">反應種類可複選。有化學反應者請勾種類。勾選「其他」時，請在彈出的視窗寫明實際反應種類。反應式寫在下一張表，有反應式才填反應熱。</p>
-    <input type="hidden" name="rxn_type_other" value="">
+    <input type="hidden" name="rxn_type_other" id="rxn-type-other" value="{{ rxn_first.get('other', '') }}">
     <div class="chk-row">
       {% for t in reaction_types %}
-      <label class="chk"><input type="checkbox" name="rxn_types" value="{{ t }}"> {{ t }}</label>
+      <label class="chk"><input type="checkbox" name="rxn_types" value="{{ t }}" {% if t in rxn_first.get('types', []) %}checked{% endif %}> {{ t }}</label>
       {% endfor %}
     </div>
     </div>
@@ -537,9 +578,10 @@
     <label data-panel="rxn-heat" data-show="*" hidden>反應熱 <input name="heat" placeholder="例如：放熱，−98 kJ/mol"></label>
     <button type="submit">新增反應式</button>
   </form>
+  </div>
 </section>
 
-<section class="sec">
+<section class="sec lw-subtable" data-sub-key="1.5-1" data-sub-title="安全上下限" data-sub-ref="表1.5-1">
   <h3>設定設備的安全操作上下限 <small class="table-ref">表1.5-1</small></h3>
   <p class="note">每台設備都須確認適用的安全界限項目、實際內容物及單次操作量。內容物只選該設備實際裝填或流經的化學品與 SDS；安全上下限不得填品質管制用操作界限。</p>
   <div class="table-wrap"><table class="data">
@@ -566,7 +608,7 @@
   {% include "wizard/_limit_editor.html" %}
 </section>
 
-<section class="sec">
+<section class="sec lw-subtable" data-sub-key="1.6-1" data-sub-title="建造材料、設計規範及標準" data-sub-ref="表1.6-1">
   <h3>指定設備材質與適用設計規範 <small class="table-ref">表1.6-1</small></h3>
   {% include "wizard/_equipment_materials.html" %}
   <h4>指定適用設計規範</h4>
@@ -614,7 +656,7 @@
   </details>{% endif %}
 </section>
 
-<section class="sec">
+<section class="sec lw-subtable" data-sub-key="1.7-1" data-sub-title="製程流程圖與管線儀表圖清單" data-sub-ref="表1.7-1">
   <h3>上傳製程流程圖與管線儀表圖 <small class="table-ref">表1.7-1</small></h3>
   <table class="data">
     <tr><th>圖號</th><th>版次</th><th>製程</th><th>日期</th><th>評估紀錄編號</th><th>涵蓋</th><th>附件</th><th>操作</th></tr>
@@ -642,21 +684,23 @@
   </form>
 </section>
 
-<section class="sec">
+<section class="sec lw-subtable" data-sub-key="1.8-1" data-sub-title="防爆區域清單" data-sub-ref="表1.8-1">
   <h3>標示防爆區域及劃分依據 <small class="table-ref">表1.8-1</small></h3>
   <form class="card" method="post" action="/wizard/flags">
     <input type="hidden" name="step" value="1">
     <input type="hidden" name="no_explosion" value="0">
-    <label class="chk"><input type="checkbox" name="no_explosion" value="1" {% if fl.get('no_explosion')=='1' %}checked{% endif %}> 本場所未規劃為防爆區域</label>
+    <label class="chk"><input type="checkbox" name="no_explosion" value="1" data-gate="exp-none" {% if fl.get('no_explosion')=='1' %}checked{% endif %}> 本場所未規劃為防爆區域</label>
     <button type="submit">存 1.8 聲明</button>
   </form>
+  <div data-panel="exp-none" data-show="0">
   <p class="note">勾了未規劃則下表免填。劃分依 CNS 3376-10 或相關國際標準；詳圖得存廠備查。</p>
   <div class="table-wrap">
   <table class="data">
-    <tr><th>位置</th><th>樓層</th><th>區域</th><th>指標化學品</th><th>成分</th><th>閃火點</th><th>沸點</th><th>相對密度</th><th>爆炸界限</th><th>自燃溫度</th><th>通風型式</th><th>等級</th><th>可用度</th><th>洩漏</th><th>危險區域</th><th>設備選用</th><th></th></tr>
+    <tr><th>區域編號</th><th>區域名稱</th><th>樓層</th><th>指標化學品</th><th>成分</th><th>閃火點</th><th>沸點</th><th>相對密度</th><th>爆炸界限</th><th>自燃溫度</th><th>通風型式</th><th>等級</th><th>可用度</th><th>洩漏</th><th>危險區域</th><th>設備選用</th><th></th></tr>
     {% for r in rows.get('1.8', []) %}
+    {% set matched_area = (areas | selectattr('area_code', 'equalto', r.area_code) | list | first) %}
     <tr data-fill-form="form-18" data-json="{{ dict(r, cas=(r.cas ~ '|' ~ r.process_id) if r.cas and r.process_id else r.cas) | tojson | forceescape }}">
-      <td>{{ r.area_code }}</td><td>{{ r.floor }}</td><td>{{ r.area_code }}</td><td>{{ r.cas }}</td><td>{{ r.comp }}</td>
+      <td>{{ r.area_code }}</td><td>{{ matched_area.name if matched_area else '' }}</td><td>{{ r.floor }}</td><td>{{ r.cas }}</td><td>{{ r.comp }}</td>
       <td>{{ r.fp }}</td><td>{{ r.bp }}</td><td>{{ r.sg }}</td><td>{{ r.expl }}</td><td>{{ r.ait }}</td>
       <td>{{ r.vent_type }}</td><td>{{ r.vent_level }}</td><td>{{ r.vent_avail }}</td>
       <td>{{ r.leak }}</td><td>{{ r.zone }}</td><td>{{ r.eq_group }}</td>
@@ -696,17 +740,19 @@
     <label>設備選用等級（例：IIC T1） <input name="eq_group"></label>
     <button type="submit">新增 1.8 列</button>
   </form>
+  </div>
 </section>
 
-<section class="sec">
+<section class="sec lw-subtable" data-sub-key="1.9-1" data-sub-title="釋壓系統設計及設計依據" data-sub-ref="表1.9-1">
   <h3>記錄釋壓設備與設計依據 <small class="table-ref">表1.9-1</small></h3>
   <p class="note">無釋壓者註明。釋壓裝置請選設備類型為釋放及排放系統者。P&amp;ID 編號得自 1.7 帶入。</p>
   <form class="card" method="post" action="/wizard/flags" style="margin-bottom:0.8rem">
     <input type="hidden" name="step" value="1">
     <input type="hidden" name="no_relief" value="0">
-    <label class="chk"><input type="checkbox" name="no_relief" value="1" {% if fl.get('no_relief')=='1' %}checked{% endif %}> 本場所無釋壓裝置</label>
+    <label class="chk"><input type="checkbox" name="no_relief" value="1" data-gate="relief-none" {% if fl.get('no_relief')=='1' %}checked{% endif %}> 本場所無釋壓裝置</label>
     <button type="submit">存聲明</button>
   </form>
+  <div data-panel="relief-none" data-show="0">
   <div class="table-wrap">
   <table class="data">
     <tr><th>裝置編號</th><th>類型</th><th>計算書</th><th>規格文件</th><th>P&amp;ID</th><th>位置</th><th>釋放物</th><th>流相</th><th>設定壓力</th><th>設計排放量</th><th>出入口</th><th>過壓情境</th><th>設計依據</th><th></th></tr>
@@ -751,9 +797,10 @@
     <label>設計依據 <input name="basis"></label>
     <button type="submit">新增 1.9 列</button>
   </form>
+  </div>
 </section>
 
-<section class="sec">
+<section class="sec lw-subtable" data-sub-key="1.10-1" data-sub-title="安全連鎖、偵測或抑制系統" data-sub-ref="表1.10-1">
   <h3>說明安全連鎖、偵測及抑制系統 <small class="table-ref">表1.10-1</small></h3>
   <p class="note">控制系統與緊急停車系統分列。緊急停車條件見表4.3-1，不在本節另填方案。</p>
   <div class="table-wrap">
@@ -788,7 +835,7 @@
   </form>
 </section>
 
-<section class="sec" id="psi-111-section">
+<section class="sec lw-subtable" id="psi-111-section" data-sub-key="1.11-1" data-sub-title="法令證明文件" data-sub-ref="表1.11-1">
   <h3>附上設備相關法令證明 <small class="table-ref">表1.11-1</small></h3>
   {% set legal_equipment = legal_equipment if legal_equipment is defined else [] %}
   {% set legal_ids = legal_equipment|map(attribute='equipment_id')|list %}

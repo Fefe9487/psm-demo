@@ -1,7 +1,7 @@
 {% set fl = flags if flags is defined else {} %}
 <p class="note">不預設 HAZOP 線上節點工作表。評估紀錄以上傳為準。嚴重度、可能性與風險等級的定義寫在表2.3；高風險情境寫在表2.4-1。</p>
 
-<section class="sec">
+<section class="sec lw-subtable" data-sub-key="2.1" data-sub-title="評估方法及考量因素" data-sub-ref="表2.1-1">
   <h3>選擇危害評估方法並說明原因 <small class="table-ref">表2.1-1</small></h3>
   <form class="card" method="post" action="/wizard/flags">
     <input type="hidden" name="step" value="2">
@@ -16,7 +16,7 @@
   </form>
 </section>
 
-<section class="sec">
+<section class="sec lw-subtable" data-sub-key="2.2" data-sub-title="風險評估紀錄" data-sub-ref="表2.2-1">
   <h3>填寫評估問題數並附上紀錄 <small class="table-ref">表2.2-1</small></h3>
   <p class="note">每份評估紀錄有獨立編號、方法、考量問題數與檔案；本表不掛製程。高風險情境從已上傳紀錄選編號。</p>
   <form class="grid card" method="post" action="/wizard/flags">
@@ -27,9 +27,6 @@
     {% endfor %}
     <button type="submit">存 2.2</button>
   </form>
-</section>
-
-<section class="sec">
   <h4>上傳評估紀錄</h4>
   <table class="data" data-add-form="form-pha-record" data-add-label="上傳評估紀錄">
     <tr><th>紀錄編號</th><th>方法</th><th>考量問題數</th><th>日期</th><th>檔案</th><th>操作</th></tr>
@@ -66,7 +63,7 @@
   </form>
 </section>
 
-<section class="sec">
+<section class="sec lw-subtable" data-sub-key="2.3" data-sub-title="風險等級標準" data-sub-ref="表2.3-1">
   <h3>定義嚴重度、可能性與風險等級 <small class="table-ref">表2.3-1 至 2.3-3</small></h3>
   <p class="note">採用風險矩陣或乘積法時，三張定義都要有列。只用檢核表、沒有風險分級時，勾下面即可。</p>
   <form class="card" method="post" action="/wizard/flags">
@@ -97,7 +94,7 @@
   </form>
 </section>
 
-<section class="sec">
+<section class="sec lw-subtable" data-sub-key="2.4" data-sub-title="高風險情境表" data-sub-ref="表2.4-1">
   <h3>列出需要優先處理的高風險情境 <small class="table-ref">表2.4-1</small></h3>
   <p class="note">評估紀錄編號與製程必填。有改善建議才填預計完成與追蹤。</p>
   <table class="data">

@@ -1,48 +1,119 @@
 {% extends "base.html" %}
 {% block content %}
 {% set pf = prefill if prefill is defined else {} %}
-<div class="wizard" data-core-ready="{{ '1' if core_ready else '0' }}">
-  <div class="wiz-progress" aria-label="申報章節">
-    <div class="wiz-progress-head">
-      <span class="eyebrow">初次填報導覽</span>
-      <strong>第 {{ step }}／{{ n_steps }} 章</strong>
-      <span class="muted">{% if core_ready %}核心清單已建立，可選擇章節填寫{% else %}先建立第一章的核心清單{% endif %}</span>
+<div class="wizard" data-core-ready="{{ '1' if core_ready else '0' }}" data-step="{{ step }}">
+
+  {# 凌網風格：可收合多層導覽卡片 #}
+  <section class="lw-nav-card" id="lw-nav-expanded" aria-label="申報章節導覽">
+    <div class="lw-stepper-bar">
+      <div class="lw-stepper-steps">
+        <a class="lw-step {{ 'done' if core_ready else ('active' if step == 1 else '') }}" href="/wizard/1#stock-11">
+          <span class="lw-step-icon">{{ '✓' if core_ready else '1' }}</span>
+          <span class="lw-step-text">
+            <strong>核心清單</strong>
+            <small>場所／部門／製程／設備／化學品／區域</small>
+          </span>
+        </a>
+        <span class="lw-step-line {{ 'done' if core_ready else '' }}" aria-hidden="true"></span>
+        <div class="lw-step active">
+          <span class="lw-step-icon">2</span>
+          <span class="lw-step-text">
+            <strong>製程安全管理十四項</strong>
+            <small>第 {{ step }}／{{ n_steps }} 章　{% if core_ready %}核心清單已完備，可自由切換章節{% else %}先完成第一章核心清單解鎖全部章節{% endif %}</small>
+          </span>
+        </div>
+        <span class="lw-step-line" aria-hidden="true"></span>
+        <a class="lw-step" href="/report">
+          <span class="lw-step-icon">3</span>
+          <span class="lw-step-text">
+            <strong>十四章報告</strong>
+            <small>預覽結構化申報與檢核清單</small>
+          </span>
+        </a>
+      </div>
+      <button type="button" class="lw-collapse-btn" id="lw-nav-collapse">收合導覽</button>
     </div>
+
     <nav class="wiz-pills" aria-label="十四章導覽">
       {% for s in steps %}
+        {% set mc = s.missing_count if s.missing_count is defined else 0 %}
         {% if s.n == 1 or core_ready %}
           <a class="wiz-pill{% if s.n == step %} on{% endif %}{% if s.done %} done{% endif %}"
-             href="/wizard/{{ s.n }}" title="第 {{ s.n }} 章 {{ s.title }}" {% if s.n == step %}aria-current="step"{% endif %}><span>{{ s.n }}</span><span>{{ s.title }}</span>{% if s.done %}<span class="wiz-state">基本檢核通過</span>{% endif %}</a>
+             href="/wizard/{{ s.n }}" title="第 {{ s.n }} 章 {{ s.title }}" {% if s.n == step %}aria-current="step"{% endif %}>
+            <span class="wiz-num">{{ s.n }}</span>
+            <span class="wiz-name">{{ s.title }}</span>
+            {% if s.done %}
+              <span class="lw-badge-ok">檢核通過</span>
+              <span class="wiz-state">基本檢核通過</span>
+            {% else %}
+              <span class="lw-badge-todo">待補 {{ mc }} 項</span>
+            {% endif %}
+          </a>
         {% else %}
-          <span class="wiz-pill locked" title="請先建立核心清單"><span>{{ s.n }}</span><span>{{ s.title }}</span></span>
+          <span class="wiz-pill locked" title="請先建立核心清單">
+            <span class="wiz-num">{{ s.n }}</span>
+            <span class="wiz-name">{{ s.title }}</span>
+            <span class="lw-badge-lock">未解鎖</span>
+          </span>
         {% endif %}
       {% endfor %}
     </nav>
+
+    <div class="lw-subnav-bar" id="lw-subnav-wrap">
+      <div class="lw-subnav-head">
+        <strong>第 {{ step }} 項 {{ info.title }}清冊</strong>
+        <span class="muted">點選下方子導航標籤可切換填報表格</span>
+      </div>
+      <div class="lw-subtabs" id="lw-subnav-tabs"></div>
+    </div>
+  </section>
+
+  {# 收合後精簡導覽列 #}
+  <section class="lw-nav-compact" id="lw-nav-compact" hidden aria-label="精簡導覽列">
+    <div class="lw-compact-left">
+      <span class="lw-pill-solid">第 {{ step }} 步</span>
+      <span class="lw-compact-sep">製程安全管理十四項</span>
+      <span class="lw-compact-slash">/</span>
+      <select class="lw-compact-select" aria-label="切換章節" onchange="if (this.value) location.href = '/wizard/' + this.value;">
+        {% for s in steps %}
+          {% if s.n == 1 or core_ready %}
+            <option value="{{ s.n }}" {% if s.n == step %}selected{% endif %}>{{ s.n }}. {{ s.title }}（{{ '檢核通過' if s.done else '待補' }}）</option>
+          {% endif %}
+        {% endfor %}
+      </select>
+      <select class="lw-compact-select" id="lw-compact-sub" aria-label="切換子表" hidden></select>
+    </div>
+    <div class="lw-compact-right">
+      <button type="button" class="lw-mini-btn" id="lw-compact-prev">&lt; 上一表</button>
+      <span class="lw-compact-counter" id="lw-compact-counter">1 / 1</span>
+      <button type="button" class="lw-mini-btn" id="lw-compact-next">下一表 &gt;</button>
+      <button type="button" class="lw-collapse-btn" id="lw-nav-expand">展開完整導覽</button>
+    </div>
+  </section>
+
+  {# 上下文標籤與範例控制 #}
+  <div class="lw-context-row">
+    <div class="lw-context-pills">
+      <span class="lw-pill-outline">案例：{{ '石化業 HF 催化烷基化' if sample_case == 'petrochemical' else 'HF 密閉供料' }}</span>
+      <span class="lw-pill-solid">第 {{ step }} 步：{{ info.title }}</span>
+    </div>
+    <details class="sample-tools">
+      <summary>試用範例資料｜目前：{{ '石化業 HF 催化烷基化' if sample_case == 'petrochemical' else 'HF 密閉供料' }}</summary>
+      <p><strong>選擇案例：</strong><a class="btn secondary" href="/wizard/sample/hf">HF 密閉供料</a> <a class="btn secondary" href="/wizard/sample/petrochemical">石化業 HF 催化烷基化（全表範例）</a></p>
+      {% if sample_case == 'petrochemical' %}
+      <p><strong>目前：石化業全表範例。</strong>涵蓋異丁烷與丁烯進料、HF 催化烷基化、產品分離及尾氣處理，各章表格已有連貫的示範紀錄。數量、設備界限與文件均為教學假設，不可直接作為正式申報或操作依據。可逐表編輯；切回 HF 案例後，這套資料會保留。製程脈絡參考 <a href="https://www.osha.gov/publications/hib19931119" target="_blank" rel="noopener">OSHA 的 HF 烷基化說明</a>。</p>
+      {% else %}
+      <p><strong>HF 案例：</strong>無水氟化氫在接收區密閉卸收，經汽化後進入氣態供料系統，含氟尾氣由氫氧化鈉鹼洗塔處理。表1.0-4 分開記錄液態接收與氣態供料；後續章節沿用同一批製程、設備、區域及 CAS 編號。</p>
+      <p>氣態供料段 1,200 kg、液態接收段 2,000 kg 為教學假設。設備材質、操作界限及設計數值須以現場核准文件核對。</p>
+      <p>範例會寫入目前填報內容，包含示範場所與表列。SDS、區域位置圖、PFD／P&amp;ID 與評估紀錄仍須上傳實際檔案。第十四章附示範程序草稿，正式申報前須替換。已有資料時請先確認再載入。</p>
+      <form method="post" action="/wizard/defaults" class="defaults-bar" data-confirm="範例資料會寫入目前填報內容。確定載入？">
+        <input type="hidden" name="step" value="{{ step }}">
+        <button type="submit">用預設值存這一頁</button>
+        <span class="muted">無水 HF 密閉供料與尾氣鹼洗案例</span>
+      </form>
+      {% endif %}
+    </details>
   </div>
-
-  <header class="wiz-head">
-    <span class="eyebrow">第 {{ step }} 章</span>
-    <h2>{{ info.title }}</h2>
-    <p class="task"><strong>這一頁只要做：</strong>{{ info.task }}</p>
-    <details class="chapter-help"><summary>為什麼要填這章</summary><p>{{ info.why }}</p></details>
-  </header>
-
-  <details class="sample-tools">
-    <summary>試用範例資料｜目前：{{ '石化業 HF 催化烷基化' if sample_case == 'petrochemical' else 'HF 密閉供料' }}</summary>
-    <p><strong>選擇案例：</strong><a class="btn secondary" href="/wizard/sample/hf">HF 密閉供料</a> <a class="btn secondary" href="/wizard/sample/petrochemical">石化業 HF 催化烷基化（全表範例）</a></p>
-    {% if sample_case == 'petrochemical' %}
-    <p><strong>目前：石化業全表範例。</strong>涵蓋異丁烷與丁烯進料、HF 催化烷基化、產品分離及尾氣處理，各章表格已有連貫的示範紀錄。數量、設備界限與文件均為教學假設，不可直接作為正式申報或操作依據。可逐表編輯；切回 HF 案例後，這套資料會保留。製程脈絡參考 <a href="https://www.osha.gov/publications/hib19931119" target="_blank" rel="noopener">OSHA 的 HF 烷基化說明</a>。</p>
-    {% else %}
-    <p><strong>HF 案例：</strong>無水氟化氫在接收區密閉卸收，經汽化後進入氣態供料系統，含氟尾氣由氫氧化鈉鹼洗塔處理。表1.0-4 分開記錄液態接收與氣態供料；後續章節沿用同一批製程、設備、區域及 CAS 編號。</p>
-    <p>氣態供料段 1,200 kg、液態接收段 2,000 kg 為教學假設。設備材質、操作界限及設計數值須以現場核准文件核對。</p>
-    <p>範例會寫入目前填報內容，包含示範場所與表列。SDS、區域位置圖、PFD／P&amp;ID 與評估紀錄仍須上傳實際檔案。第十四章附示範程序草稿，正式申報前須替換。已有資料時請先確認再載入。</p>
-  <form method="post" action="/wizard/defaults" class="defaults-bar" data-confirm="範例資料會寫入目前填報內容。確定載入？">
-    <input type="hidden" name="step" value="{{ step }}">
-    <button type="submit">用預設值存這一頁</button>
-    <span class="muted">無水 HF 密閉供料與尾氣鹼洗案例</span>
-  </form>
-    {% endif %}
-  </details>
 
   {% if not core_ready %}
     <div class="banner warn" id="wiz-block"><strong>請先建立核心清單</strong><ul>{% for item in core_missing %}<li>{{ item }}</li>{% endfor %}</ul></div>
@@ -52,37 +123,63 @@
     <div class="banner ok" role="status">本章基本檢核通過；請再核對程序全文、資料正確性與現行審查要求。</div>
   {% endif %}
 
-  <nav class="chapter-index" id="chapter-index" aria-label="本章段落" hidden></nav>
+  <div class="lw-sheet-card">
+    <header class="wiz-head lw-chapter-banner">
+      <div class="lw-banner-main">
+        <span class="lw-banner-icon" aria-hidden="true">{{ step }}</span>
+        <div class="lw-banner-text">
+          <div class="lw-banner-title-row">
+            <span class="eyebrow">第 {{ step }} 章</span>
+            <h2>{{ step }}. {{ info.title }}</h2>
+            <span class="lw-orange-ref" id="lw-active-ref" hidden></span>
+            <span class="lw-active-subtitle" id="lw-active-subtitle"></span>
+          </div>
+          <p class="task"><strong>這一頁只要做：</strong>{{ info.task }}</p>
+          <details class="chapter-help"><summary>為什麼要填這章</summary><p>{{ info.why }}</p></details>
+        </div>
+      </div>
+      <div class="lw-banner-pager" id="lw-subtable-pager" hidden>
+        <button type="button" class="lw-mini-btn" id="lw-sub-prev">← 上一子表</button>
+        <span class="lw-pager-count" id="lw-sub-counter">1 / 1</span>
+        <button type="button" class="lw-mini-btn" id="lw-sub-next">下一子表 →</button>
+        <button type="button" class="lw-expand-all-btn" id="lw-expand-all">展開全部清單</button>
+      </div>
+    </header>
 
-  {% if step == 1 %}{% include "wizard/_s1.html" %}
-  {% elif step == 2 %}{% include "wizard/_s2.html" %}
-  {% elif step == 3 %}{% include "wizard/_s3.html" %}
-  {% elif step == 4 %}{% include "wizard/_s4.html" %}
-  {% elif step == 5 %}{% include "wizard/_s5.html" %}
-  {% elif step == 6 %}{% include "wizard/_s6.html" %}
-  {% elif step == 7 %}{% include "wizard/_s7.html" %}
-  {% elif step == 8 %}{% include "wizard/_s8.html" %}
-  {% elif step == 9 %}{% include "wizard/_s9.html" %}
-  {% elif step == 10 %}{% include "wizard/_s10.html" %}
-  {% elif step == 11 %}{% include "wizard/_s11.html" %}
-  {% elif step == 12 %}{% include "wizard/_s12.html" %}
-  {% elif step == 13 %}{% include "wizard/_s13.html" %}
-  {% elif step == 14 %}{% include "wizard/_s14.html" %}
-  {% endif %}
+    <nav class="chapter-index" id="chapter-index" aria-label="本章段落" hidden></nav>
 
-  {% include "wizard/_documents.html" %}
-
-  <nav class="wiz-nav" aria-label="章節操作">
-    {% if step > 1 %}
-      <a class="btn secondary" href="/wizard/{{ step - 1 }}">上一章</a>
-    {% else %}
-      <a class="btn secondary" href="/">離開精靈</a>
+    {% if step == 1 %}{% include "wizard/_s1.html" %}
+    {% elif step == 2 %}{% include "wizard/_s2.html" %}
+    {% elif step == 3 %}{% include "wizard/_s3.html" %}
+    {% elif step == 4 %}{% include "wizard/_s4.html" %}
+    {% elif step == 5 %}{% include "wizard/_s5.html" %}
+    {% elif step == 6 %}{% include "wizard/_s6.html" %}
+    {% elif step == 7 %}{% include "wizard/_s7.html" %}
+    {% elif step == 8 %}{% include "wizard/_s8.html" %}
+    {% elif step == 9 %}{% include "wizard/_s9.html" %}
+    {% elif step == 10 %}{% include "wizard/_s10.html" %}
+    {% elif step == 11 %}{% include "wizard/_s11.html" %}
+    {% elif step == 12 %}{% include "wizard/_s12.html" %}
+    {% elif step == 13 %}{% include "wizard/_s13.html" %}
+    {% elif step == 14 %}{% include "wizard/_s14.html" %}
     {% endif %}
-    {% if can_next and step < n_steps %}
-      <a class="btn" id="wiz-next" href="/wizard/{{ step + 1 }}">下一章</a>
-    {% elif step < n_steps %}
-      <button class="btn" id="wiz-next" type="button" disabled>下一章</button>
-    {% endif %}
-  </nav>
+
+    {% include "wizard/_documents.html" %}
+
+    <nav class="wiz-nav" aria-label="章節操作">
+      {% if step > 1 %}
+        <a class="btn lw-btn-dark" href="/wizard/{{ step - 1 }}">← 上一章</a>
+      {% else %}
+        <a class="btn lw-btn-dark" href="/">← 離開精靈</a>
+      {% endif %}
+      {% if can_next and step < n_steps %}
+        <a class="btn" id="wiz-next" href="/wizard/{{ step + 1 }}">儲存並進入下一章 →</a>
+      {% elif step < n_steps %}
+        <button class="btn" id="wiz-next" type="button" disabled>下一章 →</button>
+      {% else %}
+        <a class="btn" id="wiz-next" href="/report">預覽十四章報告 →</a>
+      {% endif %}
+    </nav>
+  </div>
 </div>
 {% endblock %}

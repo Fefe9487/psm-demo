@@ -148,15 +148,19 @@ def render_report_v83(conn: sqlite3.Connection, site_id: str) -> str:
     attachments = _attachment_rows(conn, site_id)
     gaps = {n: wiz.step_missing(conn, site_id, n) for n in range(1, 15)}
     status = "尚有待補資料" if any(gaps.values()) else "十四章基本檢核通過，內容仍須人工核對"
+    org_info = ""
+    if "org_chart_name" in site.keys() and (site["org_chart_name"] or site["org_chart_date"]):
+        org_info = f"　組織系統圖：{_e(site['org_chart_name'] or '已上傳')}（{_e(site['org_chart_date'] or '未填日期')}）"
+    worker_note = f"（{_e(site['worker_count_note'])}）" if "worker_count_note" in site.keys() and site["worker_count_note"] else ""
     parts = [
         "<!doctype html><html lang='zh-Hant'><head><meta charset='utf-8'>",
         "<meta name='viewport' content='width=device-width,initial-scale=1'>",
         f"<title>{_e(site['site_name'])}｜V8.3 填報預覽</title>",
-        "<style>body{font:16px/1.65 'Microsoft JhengHei',sans-serif;color:#20323b;max-width:1120px;margin:36px auto;padding:0 28px}h1,h2,h3{line-height:1.35}h2{border-bottom:2px solid #1d786f;padding-bottom:8px;margin-top:44px}h3{margin:26px 0 10px}a{color:#146b64}.meta{color:#53646e}.status{background:#eef7f4;border-left:4px solid #1d786f;padding:10px 14px}.pending{background:#fff5e7;border-left:4px solid #b66d22;padding:10px 14px}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;margin:10px 0 22px}th,td{border:1px solid #c7d4d3;padding:8px 10px;text-align:left;vertical-align:top}th{background:#eff5f3}.empty{color:#777}.record{border:1px solid #c7d4d3;padding:10px 14px;margin:10px 0;break-inside:avoid}dl{display:grid;grid-template-columns:170px 1fr;margin:8px 0;gap:2px 8px}dt{color:#53646e}dd{margin:0}.toc{columns:2}@media print{body{margin:0;max-width:none}.toc{columns:2}section{break-inside:auto}h2,h3{break-after:avoid}}",
+        "<style>body{font:16px/1.65 'Microsoft JhengHei',sans-serif;color:#20323b;max-width:1120px;margin:36px auto;padding:0 28px}h1,h2,h3{line-height:1.35}h2{border-bottom:2px solid #0088cc;padding-bottom:8px;margin-top:44px}h3{margin:26px 0 10px}a{color:#0088cc}.meta{color:#53646e}.status{background:#ecfdf5;border-left:4px solid #10b981;padding:10px 14px}.pending{background:#fff7ed;border-left:4px solid #f15a24;padding:10px 14px}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;margin:10px 0 22px}th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;vertical-align:top}th{background:#f1f5f9}.empty{color:#777}.record{border:1px solid #cbd5e1;padding:10px 14px;margin:10px 0;break-inside:avoid}dl{display:grid;grid-template-columns:170px 1fr;margin:8px 0;gap:2px 8px}dt{color:#53646e}dd{margin:0}.toc{columns:2}@media print{body{margin:0;max-width:none}.toc{columns:2}section{break-inside:auto}h2,h3{break-after:avoid}}",
         "</style></head><body>",
         f"<header><p class='meta'>製程安全管理｜V8.3 首次填報預覽</p><h1>{_e(site['site_name'])}</h1>",
         f"<p>{_e(site['company_name'])}｜{_e(site['scope'])}</p>",
-        f"<p class='meta'>申請義務人：{_e(site['applicant_name'])}　評估基準日：{_e(site['assessment_base_date'])}　勞工人數：{_e(site['worker_count'])}</p>",
+        f"<p class='meta'>申請義務人：{_e(site['applicant_name'])}　評估基準日：{_e(site['assessment_base_date'])}　勞工人數：{_e(site['worker_count'])}{worker_note}{org_info}</p>",
         f"<p class='{'pending' if any(gaps.values()) else 'status'}'>{status}。本頁依目前填報資料產生，未填欄位請回到對應章節補齊。</p></header>",
         "<nav aria-label='章節目錄'><h2>目錄</h2><ol class='toc'>",
     ]
@@ -177,9 +181,11 @@ def render_report_v83(conn: sqlite3.Connection, site_id: str) -> str:
             parts.append("<p class='status'>本章基本檢核通過；資料及程序內容仍須人工核對。</p>")
 
         if n == 1:
-            add_table("表1.0-1 部門", ("編號", "名稱", "人數"),
-                      "SELECT dept_id,name,headcount FROM department WHERE site_id=? ORDER BY dept_id",
-                      ("dept_id", "name", "headcount"))
+            add_table("表1.0-1 部門", ("編號", "名稱", "人數", "上級部門", "部門主管", "備註"),
+                      """SELECT dept_id,name,headcount,COALESCE(parent_dept_id,'') AS parent_dept_id,
+                                COALESCE(supervisor,'') AS supervisor,COALESCE(note,'') AS note
+                         FROM department WHERE site_id=? ORDER BY dept_id""",
+                      ("dept_id", "name", "headcount", "parent_dept_id", "supervisor", "note"))
             add_table("表1.0-2 製程清單", ("編號", "名稱", "概述", "操作部門"),
                       "SELECT process_id,name,overview,operating_dept_id FROM process WHERE site_id=? ORDER BY process_id",
                       ("process_id", "name", "overview", "operating_dept_id"))

@@ -388,7 +388,10 @@ def register_wizard(app, *, get_conn, render, redirect_ok, redirect_err):
             item.startswith(("表1.0-5 區域位置圖", "表1.0-4 SDS", "表1.7-1 圖資"))
             for item in missing
         )
-        steps_out = [{**s, "done": wiz.step_done(conn, sid, s["n"])} for s in wiz.STEPS]
+        steps_out = []
+        for s in wiz.STEPS:
+            step_gaps = wiz.step_missing(conn, sid, s["n"])
+            steps_out.append({**s, "done": not step_gaps, "missing_count": len(step_gaps)})
         extra = {
             "step": step,
             "n_steps": wiz.N_STEPS,
@@ -642,6 +645,20 @@ def register_wizard(app, *, get_conn, render, redirect_ok, redirect_err):
                 e["equipment_id"] for e in extra["eq_all"] if e.get("area_code") == a.get("area_code")
             ]
             a["linked_cas_list"] = [x for x in str(a.get("linked_cas") or "").split(",") if x]
+        flags_map = extra.get("flags") or {}
+        extra["wsite_org_uploaded"] = (
+            wiz.has_uploaded_file(wsite["org_chart_path"])
+            if wsite and "org_chart_path" in wsite.keys()
+            else False
+        )
+        extra["rxn_proc_flags"] = {
+            p["process_id"]: {
+                "no_reaction": flags_map.get(f"no_reaction:{p['process_id']}", "0"),
+                "types": [x for x in str(flags_map.get(f"rxn_types:{p['process_id']}", "")).split(",") if x],
+                "other": flags_map.get(f"rxn_other:{p['process_id']}", ""),
+            }
+            for p in extra["processes"]
+        }
         return extra
 
     def _render_wizard(request: Request, step: int):
@@ -859,6 +876,10 @@ def register_wizard(app, *, get_conn, render, redirect_ok, redirect_err):
         applicant_name: str = Form(...),
         assessment_base_date: str = Form(...),
         worker_count: str = Form("0"),
+        worker_count_note: str = Form(""),
+        org_chart_name: str = Form(""),
+        org_chart_date: str = Form(""),
+        org_chart_file: UploadFile | None = File(None),
         declare_no_equipment_types: str = Form(""),
         declare_no_contractor: str = Form(""),
         declare_no_hotwork: str = Form(""),
@@ -869,6 +890,17 @@ def register_wizard(app, *, get_conn, render, redirect_ok, redirect_err):
             blocked = _guard(conn, 1)
             if blocked:
                 return blocked
+            existing = conn.execute(
+                "SELECT org_chart_name, org_chart_date, org_chart_path FROM site WHERE site_id=?",
+                (WIZARD_SITE_ID,),
+            ).fetchone()
+            chart_path = existing["org_chart_path"] if existing else ""
+            chart_name = org_chart_name.strip() or (existing["org_chart_name"] if existing else "")
+            chart_date = org_chart_date.strip() or (existing["org_chart_date"] if existing else "")
+            if org_chart_file is not None and getattr(org_chart_file, "filename", ""):
+                chart_path = wiz.store_upload(WIZARD_SITE_ID, "org_chart", org_chart_file, "")
+                if not org_chart_name.strip():
+                    chart_name = org_chart_file.filename
             svc.save_site(
                 conn,
                 {
@@ -879,6 +911,10 @@ def register_wizard(app, *, get_conn, render, redirect_ok, redirect_err):
                     "applicant_name": applicant_name,
                     "assessment_base_date": assessment_base_date,
                     "worker_count": worker_count,
+                    "worker_count_note": worker_count_note,
+                    "org_chart_name": chart_name,
+                    "org_chart_date": chart_date,
+                    "org_chart_path": chart_path,
                     "declare_no_equipment_types": declare_no_equipment_types,
                     "declare_no_contractor": declare_no_contractor,
                     "declare_no_hotwork": declare_no_hotwork,
@@ -902,6 +938,8 @@ def register_wizard(app, *, get_conn, render, redirect_ok, redirect_err):
         name: str = Form(...),
         parent_dept_id: str = Form(""),
         headcount: str = Form("0"),
+        supervisor: str = Form(""),
+        note: str = Form(""),
     ):
         conn = get_conn()
         try:
@@ -916,6 +954,8 @@ def register_wizard(app, *, get_conn, render, redirect_ok, redirect_err):
                     "name": name,
                     "parent_dept_id": parent_dept_id,
                     "headcount": headcount,
+                    "supervisor": supervisor,
+                    "note": note,
                 },
             )
             row = {
@@ -923,6 +963,8 @@ def register_wizard(app, *, get_conn, render, redirect_ok, redirect_err):
                 "name": name,
                 "parent_dept_id": parent_dept_id,
                 "headcount": headcount,
+                "supervisor": supervisor.strip(),
+                "note": note.strip(),
             }
         except PsmError as e:
             if _partial(request):
@@ -1801,7 +1843,7 @@ def register_wizard(app, *, get_conn, render, redirect_ok, redirect_err):
                     return redirect_err(f"/wizard/{step}", "表1.0-3 已有適用設備或表1.11 已有證明，不可聲明無適用設備")
             if "pha_methods_present" in form:
                 fil.set_flag(conn, WIZARD_SITE_ID, "pha_methods", ",".join(str(m) for m in methods))
-            skip = {"step", "pha_methods", "pha_methods_present", "ov_process", "rxn_process", "rxn_types", "rxn_type_other", "no_reaction_proc"}
+            skip = {"step", "pha_methods", "pha_methods_present", "ov_process", "overview", "rxn_process", "rxn_types", "rxn_type_other", "no_reaction_proc"}
             for k in form.keys():
                 if k in skip:
                     continue

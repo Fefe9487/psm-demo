@@ -25,6 +25,10 @@ CREATE TABLE IF NOT EXISTS site (
     applicant_name TEXT NOT NULL,
     assessment_base_date TEXT NOT NULL,
     worker_count INTEGER NOT NULL DEFAULT 0,
+    worker_count_note TEXT NOT NULL DEFAULT '',
+    org_chart_name TEXT NOT NULL DEFAULT '',
+    org_chart_date TEXT NOT NULL DEFAULT '',
+    org_chart_path TEXT NOT NULL DEFAULT '',
     declare_no_contractor INTEGER NOT NULL DEFAULT 0,
     declare_no_hotwork INTEGER NOT NULL DEFAULT 0,
     declare_no_equipment_types TEXT NOT NULL DEFAULT '',
@@ -36,7 +40,9 @@ CREATE TABLE IF NOT EXISTS department (
     site_id TEXT NOT NULL REFERENCES site(site_id),
     name TEXT NOT NULL,
     parent_dept_id TEXT REFERENCES department(dept_id),
-    headcount INTEGER NOT NULL DEFAULT 0
+    headcount INTEGER NOT NULL DEFAULT 0,
+    supervisor TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS process (
@@ -1657,6 +1663,12 @@ def _migrate_mi_failure(conn: sqlite3.Connection) -> None:
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
     migrate_schema(conn)
+    _add_col(conn, "site", "worker_count_note", "TEXT NOT NULL DEFAULT ''")
+    _add_col(conn, "site", "org_chart_name", "TEXT NOT NULL DEFAULT ''")
+    _add_col(conn, "site", "org_chart_date", "TEXT NOT NULL DEFAULT ''")
+    _add_col(conn, "site", "org_chart_path", "TEXT NOT NULL DEFAULT ''")
+    _add_col(conn, "department", "supervisor", "TEXT NOT NULL DEFAULT ''")
+    _add_col(conn, "department", "note", "TEXT NOT NULL DEFAULT ''")
     _add_col(conn, "mi_inspection_detail", "material_id", "INTEGER REFERENCES equipment_material_detail(material_id) ON DELETE SET NULL")
     _add_col(conn, "mi_inspection_detail", "material_snapshot", "TEXT NOT NULL DEFAULT ''")
     _add_col(conn, "mi_inspection_detail", "damage_code", "TEXT NOT NULL DEFAULT ''")

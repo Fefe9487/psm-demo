@@ -9,7 +9,6 @@
   {% endif %}{% endfor %}
   {% if not mi_details %}<tr><td colspan="6">尚無檢查明細，請在下方選設備後新增。</td></tr>{% endif %}
 </table></div>
-<div data-panel="mi-none" data-show="0">
   <form class="card mi-plan-editor" method="post" action="/wizard/8/details" id="form-81" data-add-label="儲存設備檢查明細" data-edit-label="更新設備檢查明細">
     <label class="mi-equipment-label">設備編號
       <select name="equipment_id" id="mi-eq" required>

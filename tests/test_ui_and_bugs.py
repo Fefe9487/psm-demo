@@ -1,0 +1,179 @@
+"""Tests for 凌網 UI redesign, 表1.0-1 schema/fields, and V8.4 logic bug fixes."""
+
+from __future__ import annotations
+
+import pathlib
+import re
+import sqlite3
+
+from fastapi.testclient import TestClient
+
+from psm.db import init_schema
+from psm.enums import WIZARD_SITE_ID
+from psm.web import app
+
+
+def _client(tmp_path, monkeypatch, name="ui.sqlite"):
+    monkeypatch.setattr("psm.db.db_path", lambda: tmp_path / name)
+    monkeypatch.setattr("psm.web.db_path", lambda: tmp_path / name)
+    monkeypatch.setattr("psm.wizard.db_path", lambda: tmp_path / name)
+    return TestClient(app)
+
+
+def test_site_org_chart_and_dept_fields_persist_and_migrate(tmp_path, monkeypatch):
+    db_file = tmp_path / "migrate_101.sqlite"
+    conn = sqlite3.connect(db_file)
+    conn.row_factory = sqlite3.Row
+    conn.executescript(
+        """
+        CREATE TABLE site (
+            site_id TEXT PRIMARY KEY,
+            company_name TEXT NOT NULL,
+            site_name TEXT NOT NULL,
+            scope TEXT NOT NULL,
+            applicant_name TEXT NOT NULL,
+            assessment_base_date TEXT NOT NULL,
+            worker_count INTEGER NOT NULL DEFAULT 0,
+            declare_no_contractor INTEGER NOT NULL DEFAULT 0,
+            declare_no_hotwork INTEGER NOT NULL DEFAULT 0,
+            declare_no_equipment_types TEXT NOT NULL DEFAULT '',
+            declare_no_incident_5y INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE department (
+            dept_id TEXT PRIMARY KEY,
+            site_id TEXT NOT NULL,
+            name TEXT NOT NULL,
+            parent_dept_id TEXT,
+            headcount INTEGER NOT NULL DEFAULT 0
+        );
+        """
+    )
+    init_schema(conn)
+    site_cols = {r[1] for r in conn.execute("PRAGMA table_info(site)")}
+    dept_cols = {r[1] for r in conn.execute("PRAGMA table_info(department)")}
+    assert {"worker_count_note", "org_chart_name", "org_chart_date", "org_chart_path"} <= site_cols
+    assert {"supervisor", "note"} <= dept_cols
+    conn.close()
+
+    client = _client(tmp_path, monkeypatch, "ui_101.sqlite")
+    r = client.post(
+        "/wizard/1",
+        data={
+            "company_name": "測試化學公司",
+            "site_name": "大園廠",
+            "scope": "甲類作業區",
+            "applicant_name": "陳廠長",
+            "assessment_base_date": "2026-03-31",
+            "worker_count": "120",
+            "worker_count_note": "正職95人、常駐承攬25人",
+            "org_chart_name": "大園組織圖_2026.pdf",
+            "org_chart_date": "2026-01-15",
+        },
+        files={"org_chart_file": ("org_2026.pdf", b"%PDF-1.4 org", "application/pdf")},
+        follow_redirects=False,
+    )
+    assert r.status_code in (303, 200)
+
+    # Second save without file upload should preserve existing org_chart_path
+    r2 = client.post(
+        "/wizard/1",
+        data={
+            "company_name": "測試化學公司",
+            "site_name": "大園廠",
+            "scope": "甲類作業區",
+            "applicant_name": "陳廠長",
+            "assessment_base_date": "2026-03-31",
+            "worker_count": "125",
+            "worker_count_note": "正職100人、常駐承攬25人",
+        },
+        follow_redirects=False,
+    )
+    assert r2.status_code in (303, 200)
+
+    r_dept = client.post(
+        "/wizard/1/dept",
+        data={
+            "dept_id": "D-OPS",
+            "name": "操作課",
+            "headcount": "45",
+            "parent_dept_id": "",
+            "supervisor": "林課長",
+            "note": "含輪班操作人員",
+        },
+        follow_redirects=False,
+    )
+    assert r_dept.status_code in (303, 200)
+
+    page = client.get("/wizard/1").text
+    assert "正職100人、常駐承攬25人" in page
+    assert "大園組織圖_2026.pdf" in page
+    assert "2026-01-15" in page
+    assert "林課長" in page
+    assert "含輪班操作人員" in page
+
+    report = client.get("/report").text
+    assert "大園組織圖_2026.pdf" in report
+    assert "林課長" in report
+
+
+def test_b1_flag_checkboxes_can_uncheck(tmp_path, monkeypatch):
+    client = _client(tmp_path, monkeypatch, "b1.sqlite")
+    client.post("/wizard/defaults", data={"step": "1"})
+
+    # Check sop_no_temp then uncheck it
+    client.post("/wizard/flags", data={"step": "4", "sop_no_temp": ["0", "1"]})
+    assert "checked" in client.get("/wizard/4").text.split('name="sop_no_temp" value="1"', 1)[1].split(">", 1)[0]
+    client.post("/wizard/flags", data={"step": "4", "sop_no_temp": "0"})
+    assert "checked" not in client.get("/wizard/4").text.split('name="sop_no_temp" value="1"', 1)[1].split(">", 1)[0]
+
+    # Check moc_no_case then uncheck it
+    client.post("/wizard/flags", data={"step": "10", "moc_none": "否", "moc_def": "是", "moc_no_case": ["0", "1"]})
+    assert "checked" in client.get("/wizard/10").text.split('name="moc_no_case" value="1"', 1)[1].split(">", 1)[0]
+    client.post("/wizard/flags", data={"step": "10", "moc_none": "否", "moc_def": "是", "moc_no_case": "0"})
+    assert "checked" not in client.get("/wizard/10").text.split('name="moc_no_case" value="1"', 1)[1].split(">", 1)[0]
+
+
+def test_b2_b3_b4_b5_templates_and_per_process_state(tmp_path, monkeypatch):
+    client = _client(tmp_path, monkeypatch, "b2345.sqlite")
+    client.post("/wizard/defaults", data={"step": "1"})
+    client.post(
+        "/wizard/1/process",
+        data={
+            "process_id": "P-SEC",
+            "name": "第二製程",
+            "operating_dept_id": "D-OPS",
+            "mode": "continuous",
+            "overview": "原始第二製程概述",
+        },
+    )
+
+    # B3: saving overview for P-SEC does not overwrite P-TANK or global overview
+    client.post("/wizard/flags", data={"step": "1", "ov_process": "P-SEC", "overview": "更新第二製程概述"})
+    conn = sqlite3.connect(tmp_path / "b2345.sqlite")
+    conn.row_factory = sqlite3.Row
+    procs = {r["process_id"]: r["overview"] for r in conn.execute("SELECT process_id, overview FROM process")}
+    assert procs["P-SEC"] == "更新第二製程概述"
+    assert procs["P-TANK"] != "更新第二製程概述"
+    conn.close()
+
+    # B2: saving rxn flags for first process hydrates on GET /wizard/1
+    first_pid = sorted(procs.keys())[0]
+    client.post(
+        "/wizard/flags",
+        data={"step": "1", "rxn_process": first_pid, "no_reaction_proc": "1", "rxn_types": ["氧化"]},
+    )
+    html = client.get("/wizard/1").text
+    assert 'id="rxn-no-proc"' in html
+    assert "data-rxn-state" in html
+    assert html.count('class="sec lw-subtable"') == 16
+    assert "收合導覽" in html
+    assert "展開完整導覽" in html
+
+    # B4: 表1.8-1 table header no longer duplicates 位置 / 區域 as area_code twice
+    assert "<tr><th>區域編號</th><th>區域名稱</th><th>樓層</th>" in html
+
+    # B5: balanced divs across all wizard templates
+    for p in sorted((pathlib.Path(__file__).resolve().parents[1] / "psm/templates/wizard").glob("*.html")):
+        txt = p.read_text(encoding="utf-8")
+        assert len(re.findall(r"<div\b", txt)) == len(re.findall(r"</div>", txt)), p.name
+        assert len(re.findall(r"<section\b", txt)) == len(re.findall(r"</section>", txt)), p.name

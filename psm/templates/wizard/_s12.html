@@ -27,14 +27,14 @@
     </label>
     <label>狀況原因與說明 <input name="description" required></label>
     <label>相關製程（可多選）
-      <select name="process_ids" multiple size="5">{% for p in processes %}<option value="{{ p.process_id }}">{{ p.process_id }} {{ p.name }}</option>{% endfor %}</select>
+      <select name="process_ids" id="emg-processes" multiple size="5">{% for p in processes %}<option value="{{ p.process_id }}">{{ p.process_id }} {{ p.name }}</option>{% endfor %}</select>
     </label>
     <label>相關設備（可多選，須屬所選製程）
-      <select name="equipment_ids" multiple size="5">{% for e in eq_all %}<option value="{{ e.equipment_id }}">{{ e.process_id }}／{{ e.equipment_id }} {{ e.name }}</option>{% endfor %}</select>
+      <select name="equipment_ids" id="emg-equipment" multiple size="5">{% for e in eq_all %}<option value="{{ e.equipment_id }}" data-process="{{ e.process_id }}">{{ e.process_id }}／{{ e.equipment_id }} {{ e.name }}</option>{% endfor %}</select>
     </label>
     <label>未選相關設備的理由 <input name="no_equipment_reason"></label>
     <label>相關化學品（可多選，須屬所選製程）
-      <select name="chemical_refs" multiple size="5">{% for c in chemicals %}<option value="{{ c.process_id }}|{{ c.sds_id or '' }}|{{ c.cas }}">{{ c.process_id }}／{{ c.cas }} {{ c.name }}／{{ c.sds_id or '無 SDS 編號' }}</option>{% endfor %}</select>
+      <select name="chemical_refs" id="emg-chemicals" multiple size="5">{% for c in chemicals %}<option value="{{ c.process_id }}|{{ c.sds_id or '' }}|{{ c.cas }}" data-process="{{ c.process_id }}">{{ c.process_id }}／{{ c.cas }} {{ c.name }}／{{ c.sds_id or '無 SDS 編號' }}</option>{% endfor %}</select>
     </label>
     <label>未選相關化學品的理由 <input name="no_chemical_reason"></label>
     <label>相關區域（可多選）
@@ -55,7 +55,7 @@
     <button type="submit">新增狀況列</button>
   </form>
 </section>
-<section class="sec">
+<section class="sec lw-subtable" data-sub-key="12.2" data-sub-title="搶救設備與器材清單" data-sub-ref="表12.2-1">
   <h3>登錄搶救設備及存放區域 <small class="table-ref">表12.2-1</small></h3>
   <p class="note">區域選表1.0-5；關聯化學品由該區域已確認清單帶出。數量與計數單位分填，只彙總名稱與單位都相同的器材。計畫全文另於下方上傳。</p>
   <table class="data">

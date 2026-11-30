@@ -89,12 +89,38 @@ def save_site(conn: sqlite3.Connection, data: dict) -> None:
         worker_count = int(data.get("worker_count") or 0)
     except (TypeError, ValueError):
         worker_count = 0
+    existing = conn.execute(
+        "SELECT worker_count_note, org_chart_name, org_chart_date, org_chart_path FROM site WHERE site_id=?",
+        (site_id,),
+    ).fetchone()
+    worker_count_note = (
+        str(data["worker_count_note"]).strip()
+        if "worker_count_note" in data
+        else (existing["worker_count_note"] if existing else "")
+    )
+    org_chart_name = (
+        str(data["org_chart_name"]).strip()
+        if "org_chart_name" in data
+        else (existing["org_chart_name"] if existing else "")
+    )
+    org_chart_date = (
+        str(data["org_chart_date"]).strip()
+        if "org_chart_date" in data
+        else (existing["org_chart_date"] if existing else "")
+    )
+    org_chart_path = (
+        str(data["org_chart_path"]).strip()
+        if "org_chart_path" in data
+        else (existing["org_chart_path"] if existing else "")
+    )
     conn.execute(
         """INSERT INTO site(
             site_id, company_name, site_name, scope, applicant_name,
-            assessment_base_date, worker_count, declare_no_contractor, declare_no_hotwork,
+            assessment_base_date, worker_count, worker_count_note,
+            org_chart_name, org_chart_date, org_chart_path,
+            declare_no_contractor, declare_no_hotwork,
             declare_no_equipment_types, declare_no_incident_5y
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(site_id) DO UPDATE SET
             company_name=excluded.company_name,
             site_name=excluded.site_name,
@@ -102,6 +128,10 @@ def save_site(conn: sqlite3.Connection, data: dict) -> None:
             applicant_name=excluded.applicant_name,
             assessment_base_date=excluded.assessment_base_date,
             worker_count=excluded.worker_count,
+            worker_count_note=excluded.worker_count_note,
+            org_chart_name=excluded.org_chart_name,
+            org_chart_date=excluded.org_chart_date,
+            org_chart_path=excluded.org_chart_path,
             declare_no_contractor=0,
             declare_no_hotwork=0,
             declare_no_equipment_types=excluded.declare_no_equipment_types,
@@ -115,6 +145,10 @@ def save_site(conn: sqlite3.Connection, data: dict) -> None:
             data["applicant_name"],
             data["assessment_base_date"],
             worker_count,
+            worker_count_note,
+            org_chart_name,
+            org_chart_date,
+            org_chart_path,
             0,
             0,
             data.get("declare_no_equipment_types") or "",
@@ -131,17 +165,20 @@ def save_department(conn: sqlite3.Connection, data: dict) -> None:
     if not dept_id or not name or not site_id:
         raise PsmError("部門編號、名稱、場所必填")
     parent = _nz(data.get("parent_dept_id"))
+    supervisor = str(data.get("supervisor") or "").strip()
+    note = str(data.get("note") or "").strip()
     try:
         headcount = int(data.get("headcount") or 0)
     except (TypeError, ValueError):
         headcount = 0
     conn.execute(
-        """INSERT INTO department(dept_id, site_id, name, parent_dept_id, headcount)
-           VALUES (?,?,?,?,?)
+        """INSERT INTO department(dept_id, site_id, name, parent_dept_id, headcount, supervisor, note)
+           VALUES (?,?,?,?,?,?,?)
            ON CONFLICT(dept_id) DO UPDATE SET name=excluded.name,
              parent_dept_id=excluded.parent_dept_id, site_id=excluded.site_id,
-             headcount=excluded.headcount""",
-        (dept_id, site_id, name, parent, headcount),
+             headcount=excluded.headcount, supervisor=excluded.supervisor,
+             note=excluded.note""",
+        (dept_id, site_id, name, parent, headcount, supervisor, note),
     )
     conn.commit()
 
