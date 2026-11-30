@@ -3,7 +3,11 @@
 
 <section class="sec lw-subtable" data-sub-key="2.1" data-sub-title="評估方法及考量因素" data-sub-ref="表2.1-1">
   <h3>選擇危害評估方法並說明原因 <small class="table-ref">表2.1-1</small></h3>
-  <form class="card" method="post" action="/wizard/flags">
+  <div class="lw-inline-bar card">
+    <div><strong>已選評估方法</strong><div class="muted">{% if selected_methods %}{{ selected_methods | join("、") }}{% else %}尚未選擇危害評估方法{% endif %}</div></div>
+    <button type="button" class="btn" data-open-modal="form-21-methods" data-modal-title="選擇危害評估方法與採用原因 (表2.1-1)">編輯評估方法與原因</button>
+  </div>
+  <form class="card" method="post" action="/wizard/flags" id="form-21-methods" data-modal="1" data-modal-title="選擇危害評估方法與採用原因 (表2.1-1)">
     <input type="hidden" name="step" value="2">
     <input type="hidden" name="pha_methods_present" value="1">
     {% for mid, title, qty in pha_methods %}
@@ -19,7 +23,11 @@
 <section class="sec lw-subtable" data-sub-key="2.2" data-sub-title="風險評估紀錄" data-sub-ref="表2.2-1">
   <h3>填寫評估問題數並附上紀錄 <small class="table-ref">表2.2-1</small></h3>
   <p class="note">每份評估紀錄有獨立編號、方法、考量問題數與檔案；本表不掛製程。高風險情境從已上傳紀錄選編號。</p>
-  <form class="grid card" method="post" action="/wizard/flags">
+  <div class="lw-inline-bar card">
+    <div><strong>各方法考量問題數</strong><div class="muted">填寫各評估方法之問題數或分析規模</div></div>
+    <button type="button" class="btn secondary" data-open-modal="form-22-qty" data-modal-title="填寫各方法評估問題數 (表2.2-1)">編輯評估問題數</button>
+  </div>
+  <form class="grid card" method="post" action="/wizard/flags" id="form-22-qty" data-modal="1" data-modal-title="填寫各方法評估問題數 (表2.2-1)">
     <input type="hidden" name="step" value="2">
     <input type="hidden" name="pha_consider" value="{{ fl.get('pha_consider','') }}">
     {% for mid, title, qty in pha_methods %}
@@ -35,7 +43,8 @@
       <td><button class="editish" type="button" data-fill-row>修改</button> <form class="inline" method="post" action="/wizard/2/record/delete" data-confirm="確定刪除這份評估紀錄？"><input type="hidden" name="record_id" value="{{ r.record_id }}"><button class="linkish" type="submit">刪除</button></form></td></tr>
     {% endfor %}
   </table>
-  <form class="card" method="post" action="/wizard/flags">
+  <div class="table-bar" data-panel="pha-checklist" data-show="checklist" hidden><button type="button" class="btn secondary" data-open-modal="form-22-narrative" data-modal-title="檢核表風險等級說明">編輯檢核表風險說明</button></div>
+  <form class="card" method="post" action="/wizard/flags" id="form-22-narrative" data-modal="1" data-modal-title="檢核表風險等級說明">
     <input type="hidden" name="step" value="2">
     <input type="hidden" name="pha_consider" value="{{ fl.get('pha_consider','') }}">
     <label data-panel="pha-checklist" data-show="checklist" hidden>檢核表無矩陣時之風險等級說明 <input name="risk_narrative" value="{{ fl.get('risk_narrative','') }}"></label>

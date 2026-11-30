@@ -57,9 +57,13 @@
   <h3>計算安全關鍵設備的失效率 <small class="table-ref">表8.2-1</small></h3>
   <p class="note">只列附表8.1-1 已篩選為是的設備。失效率＝失效事件數÷累計使用時間×1,000,000（次/百萬小時）。運行時間為零時不計算並須填原因；缺少原始資料時改用下方「資料不足」表單，不要填虛構的零值。資料不足會留待人工確認。</p>
   {% if not mi_detail_equipment %}<p class="note">先在上方確認安全關鍵設備的檢查項目，才能填寫失效率。</p>{% endif %}
+  <div class="table-bar">
+    <button type="button" class="btn" data-new-form="form-mi-fail">+ 新增失效率統計</button>
+    <button type="button" class="btn secondary" data-new-form="form-mi-fail-gap">+ 登錄原始資料不足</button>
+  </div>
   {% if mi_fail_grid %}
     <div class="table-wrap">
-    <table class="data">
+    <table class="data" data-no-auto-add>
       <tr><th>設備名稱</th><th>設備編號</th><th>六大類</th><th>統計起</th><th>統計迄</th><th>累計使用時間（小時）</th><th>失效事件數</th><th>失效率（次/百萬小時）</th><th>說明</th><th>確認</th><th>操作</th></tr>
       {% for r in mi_fail_grid %}
       <tr data-fill-form="form-mi-fail" data-json="{{ {'equipment_id': r.equipment_id, 'period_start': r.period_start, 'period_end': r.period_end, 'hours': r.hours, 'repair': r.repair, 'note': r.note} | tojson | forceescape }}">
@@ -74,20 +78,20 @@
   {% endif %}
   {% if mi_failure_gaps %}
   <h4>資料不足且待人工確認</h4>
-  <table class="data"><tr><th>設備</th><th>統計起</th><th>統計迄</th><th>資料不足原因</th><th>操作</th></tr>
+  <table class="data" data-no-auto-add><tr><th>設備</th><th>統計起</th><th>統計迄</th><th>資料不足原因</th><th>操作</th></tr>
     {% for r in mi_failure_gaps %}<tr data-fill-form="form-mi-fail-gap" data-json="{{ r | tojson | forceescape }}"><td>{{ r.equipment_id }} {{ r.equipment_name }}</td><td>{{ r.period_start }}</td><td>{{ r.period_end }}</td><td>{{ r.reason }}</td><td><button class="editish" type="button" data-fill-row>修改</button> <form class="inline" method="post" action="/wizard/8/fail/delete" data-confirm="刪除這筆資料不足紀錄？"><input type="hidden" name="equipment_id" value="{{ r.equipment_id }}"><button class="linkish" type="submit">刪除</button></form></td></tr>{% endfor %}
   </table>
   {% endif %}
   {% if mi_legacy_fail_rows %}
   <p class="note">舊版 8.2 原始資料已保留；下列資料未自動當作已確認的失效率。請依運轉及失效紀錄在新表單重填。</p>
-  <table class="data"><tr><th>設備</th><th>舊運行時間</th><th>舊失效數</th><th>舊說明</th></tr>
+  <table class="data" data-no-auto-add><tr><th>設備</th><th>舊運行時間</th><th>舊失效數</th><th>舊說明</th></tr>
     {% for r in mi_legacy_fail_rows %}<tr><td>{{ r.equipment_id }}</td><td>{{ r.hours }}</td><td>{{ r.repair }}</td><td>{{ r.note }}</td></tr>{% endfor %}
   </table>
   {% endif %}
   {% if mi_category_rates %}
   <h4>六大類彙總失效率</h4>
   <p class="note">以同類設備的失效事件總數除以運行小時總數計算；零時數及未確認的資料不列入。</p>
-  <table class="data"><tr><th>六大類</th><th>失效事件總數</th><th>運行小時總數</th><th>次／百萬小時</th></tr>
+  <table class="data" data-no-auto-add><tr><th>六大類</th><th>失效事件總數</th><th>運行小時總數</th><th>次／百萬小時</th></tr>
     {% for r in mi_category_rates %}<tr><td>{{ r.mi_type }}</td><td>{{ r.failures }}</td><td>{{ r.hours }}</td><td>{{ '%.4g'|format(r.rate) }}</td></tr>{% endfor %}
   </table>
   {% endif %}

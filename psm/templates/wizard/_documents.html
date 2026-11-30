@@ -6,8 +6,14 @@
     {% set doc_form_id = 'doc-form-' ~ step ~ '-' ~ loop.index %}
     <h4>{{ label }}</h4>
     {% set linked = document_refs | selectattr('purpose', 'equalto', purpose) | list %}
+    <div class="table-bar">
+      <button type="button" class="btn" data-new-form="{{ doc_form_id }}">+ 上傳{{ label }}</button>
+      {% if documents %}
+      <button type="button" class="btn secondary" data-open-modal="{{ doc_form_id }}-link" data-modal-title="引用既有{{ label }}">引用既有文件</button>
+      {% endif %}
+    </div>
     {% if linked %}
-    <div class="table-wrap"><table class="data">
+    <div class="table-wrap"><table class="data" data-no-auto-add>
       <tr><th>文件編號</th><th>名稱</th><th>修訂日期</th><th>操作</th></tr>
       {% for doc in linked %}
       <tr data-fill-form="{{ doc_form_id }}" data-json="{{ {'document_id': doc.document_id, 'document_no': doc.document_no, 'title': doc.title, 'revision_date': doc.revision_date} | tojson | forceescape }}"><td>{{ doc.document_no }}</td><td>{{ doc.title }}</td><td>{{ doc.revision_date }}</td>
@@ -18,7 +24,7 @@
       {% endfor %}
     </table></div>
     {% endif %}
-    <form class="grid card" method="post" action="/wizard/document/create" id="{{ doc_form_id }}" data-add-label="上傳文件" data-edit-label="更新文件資料" enctype="multipart/form-data">
+    <form class="grid card" method="post" action="/wizard/document/create" id="{{ doc_form_id }}" data-add-label="上傳文件" data-edit-label="更新文件資料" data-modal-title="{{ label }}" enctype="multipart/form-data">
       <input type="hidden" name="step" value="{{ step }}"><input type="hidden" name="purpose" value="{{ purpose }}">
       <input type="hidden" name="document_id" value="">
       <label>文件編號 <input name="document_no" data-edit-identity required></label>
@@ -28,7 +34,7 @@
       <button type="submit">上傳文件</button>
     </form>
     {% if documents %}
-    <form class="grid card" method="post" action="/wizard/document/link">
+    <form class="grid card" method="post" action="/wizard/document/link" id="{{ doc_form_id }}-link" data-modal-title="引用既有{{ label }}">
       <input type="hidden" name="step" value="{{ step }}"><input type="hidden" name="purpose" value="{{ purpose }}">
       <label>引用已上傳文件
         <select name="document_id" required><option value="">（請選）</option>

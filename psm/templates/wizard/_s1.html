@@ -28,7 +28,7 @@
   <div class="lw-site-summary card">
     <div class="lw-subcard-head">
       <strong>場所基本申報資料 <span class="lw-pill-ref">表1.0-1</span></strong>
-      <button type="button" class="secondary lw-toggle-site" id="lw-edit-site-btn" aria-expanded="false" aria-controls="form-site">編輯場所資料</button>
+      <button type="button" class="secondary" id="lw-edit-site-btn" data-open-modal="form-site" data-modal-title="編輯場所資料 (表1.0-1)">編輯場所資料</button>
     </div>
     <dl class="lw-kv-grid">
       <div><dt>事業單位名稱</dt><dd>{{ wsite.company_name }}</dd></div>
@@ -41,8 +41,13 @@
       <div><dt>場所組織系統圖</dt><dd>{% if wsite_org_uploaded %}<span class="lw-file-ok">{{ wsite.org_chart_name or '已上傳組織圖' }}</span>{% elif wsite.org_chart_name %}{{ wsite.org_chart_name }}（待上傳檔案）{% else %}<span class="muted">尚未上傳</span>{% endif %}{% if wsite.org_chart_date %} <span class="muted">（修訂日期：{{ wsite.org_chart_date }}）</span>{% endif %}</dd></div>
     </dl>
   </div>
+  {% else %}
+  <div class="lw-site-summary card lw-inline-bar">
+    <div><strong>場所基本申報資料 <span class="lw-pill-ref">表1.0-1</span></strong><div class="muted">尚未建立場所基本資料，請點右側按鈕填寫。</div></div>
+    <button type="button" class="btn" id="lw-edit-site-btn" data-open-modal="form-site" data-modal-title="建立場所基本資料 (表1.0-1)">+ 建立場所基本資料</button>
+  </div>
   {% endif %}
-  <form class="grid card" method="post" action="/wizard/1" enctype="multipart/form-data" id="form-site" {% if wsite %}hidden{% endif %}>
+  <form class="grid card" method="post" action="/wizard/1" enctype="multipart/form-data" id="form-site" data-modal-title="場所基本申報資料 (表1.0-1)" data-modal-size="wide">
     <label>事業單位名稱 <input name="company_name" value="{{ wsite.company_name if wsite else pf.get('company_name', '') }}" required></label>
     <label>場所名稱 <input name="site_name" value="{{ wsite.site_name if wsite else pf.get('site_name', '') }}" required></label>
     <label>範圍 <input name="scope" value="{{ wsite.scope if wsite else pf.get('scope', '') }}" required></label>
@@ -188,7 +193,7 @@
   <p class="note">純物質一列一筆；混合物逐列填成分與重量百分比。常用狀況相態必填，水溶液別請依 SDS 確認。氯化氫、氟化氫的水溶液不列入甲類數量認定；無水液化或相態不明者標示待確認，液態不直接視為水溶液。</p>
   {% set chem_groups = chem_groups if chem_groups is defined else [] %}
   <div class="table-wrap">
-  <table class="data chem-104-table">
+  <table class="data chem-104-table" data-add-form="form-chemical" data-add-label="新增化學品列">
     <tr><th>純物質或混合物</th><th>製程</th><th>SDS 代號</th><th>名稱</th><th>成分</th><th class="master-actions">操作</th></tr>
     {% for g in chem_groups %}
     {% if g.kind == '混合物' %}
@@ -226,7 +231,7 @@
     {% endfor %}
   </table>
   </div>
-  <form class="grid card" method="post" action="/wizard/1/chemical" enctype="multipart/form-data" id="form-chemical" data-add-label="新增化學品列" data-edit-label="更新化學品">
+  <form class="grid card" method="post" action="/wizard/1/chemical" enctype="multipart/form-data" id="form-chemical" data-add-label="新增化學品列" data-edit-label="更新化學品" data-modal-size="wide">
     <label class="chk"><input type="checkbox" id="chem-mix-flag"> 混合物（勾選後用巢狀表填成分）</label>
     <select name="kind" id="chem-kind" hidden>
       <option>純物質</option>
@@ -320,7 +325,7 @@
     {% endfor %}
   </table>
   </div>
-  <form class="grid card" method="post" action="/wizard/1/area" enctype="multipart/form-data" id="form-area" data-add-label="新增區域" data-edit-label="更新區域">
+  <form class="grid card" method="post" action="/wizard/1/area" enctype="multipart/form-data" id="form-area" data-add-label="新增區域" data-edit-label="更新區域" data-modal-size="wide">
     <label>區域代碼 <input name="area_code" required></label>
     <label>名稱 <input name="name" required></label>
     <label>圖號 <input name="drawing_no" required></label>
@@ -392,7 +397,7 @@
     {% endfor %}
   </table>
   </div>
-  <form class="grid card" method="post" action="/wizard/row" id="form-12" data-add-label="新增 1.2 列" data-edit-label="更新 1.2 列">
+  <form class="grid card" method="post" action="/wizard/row" id="form-12" data-add-label="新增 1.2 列" data-edit-label="更新 1.2 列" data-modal-size="wide">
     <input type="hidden" name="step" value="1"><input type="hidden" name="section" value="1.2">
     <label>化學品
       <select name="cas" id="psi-12-cas">
@@ -455,7 +460,11 @@
   <p class="note">每條製程最多 15 個步驟。點選方塊即可修改內容和連接。</p>
   {% set active_ov_pid = fl.get('ov_process') if fl.get('ov_process') in (processes|map(attribute='process_id')|list) else (processes[0].process_id if processes else '') %}
   {% set active_ov_row = (processes | selectattr('process_id', 'equalto', active_ov_pid) | list | first) if active_ov_pid else None %}
-  <form class="card" method="post" action="/wizard/flags" id="form-13-overview">
+  <div class="lw-inline-bar card">
+    <div><strong>製程概述</strong><div class="muted">{{ active_ov_pid ~ '：' if active_ov_pid else '' }}{{ (active_ov_row.overview if active_ov_row else '') or fl.get('overview:' ~ active_ov_pid, '') or fl.get('overview', '') or '尚未填寫製程概述' }}</div></div>
+    <button type="button" class="btn" data-open-modal="form-13-overview" data-modal-title="編輯製程概述 (表1.3-1)">編輯製程概述</button>
+  </div>
+  <form class="card" method="post" action="/wizard/flags" id="form-13-overview" data-modal="1" data-modal-title="編輯製程概述 (表1.3-1)">
     <input type="hidden" name="step" value="1">
     <label>所屬製程
       <select name="ov_process" id="ov-process">{% for p in processes %}<option value="{{ p.process_id }}" data-overview="{{ (p.overview or fl.get('overview:' ~ p.process_id, '')) | e }}" {% if active_ov_pid==p.process_id %}selected{% endif %}>{{ p.process_id }} {{ p.name }}</option>{% endfor %}</select>
@@ -541,7 +550,11 @@
     <button type="submit">存場所聲明</button>
   </form>
   <div data-panel="rxn-site" data-show="0">
-  <form class="card" method="post" action="/wizard/flags" id="form-14-flags">
+  <div class="lw-inline-bar card">
+    <div><strong>各製程化學反應種類</strong><div class="muted">設定各製程是否無反應及反應種類（氧化、硝化、聚合等）</div></div>
+    <button type="button" class="btn secondary" data-open-modal="form-14-flags" data-modal-title="設定本製程反應種類 (表1.4-1)">編輯各製程反應種類</button>
+  </div>
+  <form class="card" method="post" action="/wizard/flags" id="form-14-flags" data-modal="1" data-modal-title="設定本製程反應種類 (表1.4-1)">
     <input type="hidden" name="step" value="1">
     <label>所屬製程
       <select name="rxn_process" id="rxn-process">{% for p in processes %}<option value="{{ p.process_id }}" data-rxn-state="{{ rxn_proc_flags.get(p.process_id, {}) | tojson | forceescape }}">{{ p.process_id }} {{ p.name }}{% if p.has_chemical_reaction %}（有反應）{% endif %}</option>{% endfor %}</select>
@@ -584,9 +597,9 @@
 <section class="sec lw-subtable" data-sub-key="1.5-1" data-sub-title="安全上下限" data-sub-ref="表1.5-1">
   <h3>設定設備的安全操作上下限 <small class="table-ref">表1.5-1</small></h3>
   <p class="note">每台設備都須確認適用的安全界限項目、實際內容物及單次操作量。內容物只選該設備實際裝填或流經的化學品與 SDS；安全上下限不得填品質管制用操作界限。</p>
-  <div class="table-wrap"><table class="data">
-    <tr><th>設備</th><th>已確認項目</th><th>單次操作量</th><th>內容物</th><th>不適用／無內容物理由</th><th>狀態</th></tr>
-    {% for r in limit_reviews %}<tr><td>{{ r.equipment_id }} {{ r.name }}</td><td>{{ r.selected or '無' }}</td><td>{{ r.batch }}</td><td>{{ r.content or '無' }}</td><td>{{ r.no_parameter_reason }} {{ r.no_content_reason }}</td><td>{{ '已登錄，仍須檢核欄位' if r.reviewed else '待確認' }}</td></tr>{% endfor %}
+  <div class="table-wrap"><table class="data" data-add-form="form-limit-review" data-add-label="填寫設備安全上下限">
+    <tr><th>設備</th><th>已確認項目</th><th>單次操作量</th><th>內容物</th><th>不適用／無內容物理由</th><th>狀態</th><th>操作</th></tr>
+    {% for r in limit_reviews %}<tr><td>{{ r.equipment_id }} {{ r.name }}</td><td>{{ r.selected or '無' }}</td><td>{{ r.batch }}</td><td>{{ r.content or '無' }}</td><td>{{ r.no_parameter_reason }} {{ r.no_content_reason }}</td><td>{{ '已登錄，仍須檢核欄位' if r.reviewed else '待確認' }}</td><td><button class="editish edit-limit-review" type="button" data-equipment="{{ r.equipment_id }}">編輯</button></td></tr>{% endfor %}
   </table></div>
   <div class="table-wrap">
   <table class="data">
@@ -613,7 +626,7 @@
   {% include "wizard/_equipment_materials.html" %}
   <h4>指定適用設計規範</h4>
   <p class="note">先選製程，再勾同一規範適用的設備及化學品。材質依每台設備的巢狀明細帶入；表8.1-1 會顯示完整材質與規格。</p>
-  <table class="data">
+  <table class="data" data-add-form="form-16" data-add-label="新增設計規範">
     <tr><th>規範</th><th>建造材質詳細規格名稱</th><th>建造材質類別</th><th>製程</th><th>適用設備</th><th>化學品</th><th>範圍</th><th>操作</th></tr>
     {% for r in design_codes %}
     <tr data-design-code-row="{{ r.code_id }}"><td>{{ r.spec }}</td><td>{{ r.material }}</td><td>{{ r.material_category }}</td><td>{{ r.processes }}</td><td>{{ r.equipment_ids }}</td><td>{{ r.cas_list or '—' }}</td><td>{{ r.scope or '—' }}</td>
@@ -709,7 +722,7 @@
     {% endfor %}
   </table>
   </div>
-  <form class="grid card" method="post" action="/wizard/row" id="form-18" data-add-label="新增 1.8 列" data-edit-label="更新 1.8 列">
+  <form class="grid card" method="post" action="/wizard/row" id="form-18" data-add-label="新增 1.8 列" data-edit-label="更新 1.8 列" data-modal-size="wide">
     <input type="hidden" name="step" value="1"><input type="hidden" name="section" value="1.8">
     <input type="hidden" name="process_id" value="">
     <label>區域名稱
@@ -766,7 +779,7 @@
     {% endfor %}
   </table>
   </div>
-  <form class="grid card" method="post" action="/wizard/row" id="form-19" data-add-label="新增 1.9 列" data-edit-label="更新 1.9 列">
+  <form class="grid card" method="post" action="/wizard/row" id="form-19" data-add-label="新增 1.9 列" data-edit-label="更新 1.9 列" data-modal-size="wide">
     <input type="hidden" name="step" value="1"><input type="hidden" name="section" value="1.9">
     <input type="hidden" name="process_id" value="">
     <label>釋壓裝置

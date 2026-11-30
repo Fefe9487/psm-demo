@@ -12,8 +12,12 @@
   if (!main) return;
 
   function forms() {
-    return Array.from(main.querySelectorAll('form[method="post"]')).filter(function (f) {
-      return !f.classList.contains("inline") && f.id !== "flow-save" && !f.closest(".sidebar");
+    var inMain = Array.from(main.querySelectorAll('form[method="post"]'));
+    var inRoot = Array.from(document.querySelectorAll('#lw-modal-root form[method="post"]'));
+    return inMain.concat(inRoot).filter(function (f, i, arr) {
+      if (arr.indexOf(f) !== i) return false;
+      var action = f.getAttribute("action") || "";
+      return !f.classList.contains("inline") && f.id !== "flow-save" && !f.closest(".sidebar") && !f.closest("table") && action.indexOf("/delete") < 0 && action.indexOf("/unlink") < 0;
     });
   }
   var identityNames = ["row_id", "detail_id", "attachment_id", "incident_id", "code_id", "record_id"];
@@ -49,12 +53,169 @@
   }
   window.PsmFormUX = { markSaved: markSaved, snapshot: snapshot, resetIdentity: resetIdentity };
   forms().forEach(function (form) {
+    form.dataset.psmForm = "1";
     var submitButton = form.querySelector('button[type="submit"]');
     if (submitButton && !form.dataset.addLabel) form.dataset.addLabel = submitButton.textContent.trim();
     var defaults = {};
     form.querySelectorAll('input[type="hidden"]').forEach(function (field) { defaults[field.name] = field.value; });
     identityDefaults.set(form, defaults);
     markSaved(form);
+  });
+
+  var wizardEl = main.querySelector(".wizard");
+  function isModalEligible(form) {
+    if (!wizardEl || !wizardEl.contains(form)) return false;
+    if (form.id === "flow-save") return false;
+    var action = form.getAttribute("action") || "";
+    if (action.indexOf("/wizard/defaults") >= 0 || action.indexOf("/wizard/reset") >= 0 || action.indexOf("/demo/reset") >= 0) return false;
+    if (action.indexOf("/wizard/flags") >= 0 && !form.hasAttribute("data-modal")) return false;
+    return true;
+  }
+  function inferModalRef(form) {
+    if (form && form._lwSubRef) return form._lwSubRef;
+    var sub = form && form.closest(".lw-subtable");
+    return (sub && sub.getAttribute("data-sub-ref")) || "";
+  }
+  function inferModalTitle(form, fallback) {
+    if (fallback) return fallback.replace(/^\+\s*/, "").trim();
+    if (form.dataset.modalTitle) return form.dataset.modalTitle;
+    var modeEl = form.querySelector(":scope > .ux-mode");
+    if (modeEl && modeEl.textContent.trim()) return modeEl.textContent.trim();
+    if (form.dataset.addLabel) return form.dataset.addLabel;
+    var sub = form.closest(".lw-subtable");
+    return (sub && sub.getAttribute("data-sub-title")) || "編輯資料";
+  }
+  var modalRoot = document.getElementById("lw-modal-root");
+  if (!modalRoot) {
+    modalRoot = document.createElement("div");
+    modalRoot.id = "lw-modal-root";
+    document.body.appendChild(modalRoot);
+  }
+  function wrapModal(form) {
+    if (form._lwBackdrop) return form._lwBackdrop;
+    var placeholder = document.createElement("span");
+    placeholder.className = "lw-modal-placeholder";
+    placeholder.hidden = true;
+    placeholder.setAttribute("data-modal-for", form.id || "");
+    var subSec = form.closest(".lw-subtable");
+    var subRef = (subSec && subSec.getAttribute("data-sub-ref")) || "";
+    var backdrop = document.createElement("div");
+    backdrop.className = "lw-modal-backdrop";
+    backdrop.setAttribute("role", "presentation");
+    var dialogBox = document.createElement("div");
+    dialogBox.className = "lw-modal-dialog";
+    if (form.dataset.modalSize === "wide" || form.querySelector(".pick-board, table.nest")) dialogBox.classList.add("is-wide");
+    dialogBox.setAttribute("role", "dialog");
+    dialogBox.setAttribute("aria-modal", "true");
+    var header = document.createElement("div");
+    header.className = "lw-modal-header";
+    var titleWrap = document.createElement("div");
+    titleWrap.className = "lw-modal-title-wrap";
+    var titleEl = document.createElement("h3");
+    titleEl.className = "lw-modal-title";
+    var refEl = document.createElement("span");
+    refEl.className = "lw-modal-ref";
+    titleWrap.appendChild(titleEl);
+    titleWrap.appendChild(refEl);
+    var closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "lw-modal-close";
+    closeBtn.setAttribute("aria-label", "關閉視窗");
+    closeBtn.textContent = "×";
+    header.appendChild(titleWrap);
+    header.appendChild(closeBtn);
+    var body = document.createElement("div");
+    body.className = "lw-modal-body";
+    form.parentNode.insertBefore(placeholder, form);
+    body.appendChild(form);
+    dialogBox.appendChild(header);
+    dialogBox.appendChild(body);
+    backdrop.appendChild(dialogBox);
+    modalRoot.appendChild(backdrop);
+    if (!form.querySelector(".lw-modal-cancel-btn")) {
+      var submitBtn = form.querySelector('button[type="submit"]');
+      if (submitBtn && submitBtn.parentNode) {
+        var cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
+        cancelBtn.className = "secondary lw-modal-cancel-btn";
+        cancelBtn.textContent = "取消";
+        if (submitBtn.parentNode.classList.contains("mi-plan-actions")) {
+          submitBtn.insertAdjacentElement("beforebegin", cancelBtn);
+        } else {
+          var actionsBar = document.createElement("div");
+          actionsBar.className = "lw-modal-actions span-all";
+          submitBtn.parentNode.insertBefore(actionsBar, submitBtn);
+          actionsBar.appendChild(cancelBtn);
+          actionsBar.appendChild(submitBtn);
+        }
+        cancelBtn.addEventListener("click", function () { PsmModal.close(form); });
+      }
+    }
+    closeBtn.addEventListener("click", function () { PsmModal.close(form); });
+    backdrop.addEventListener("click", function (ev) { if (ev.target === backdrop) PsmModal.close(form); });
+    form._lwPlaceholder = placeholder;
+    form._lwSubRef = subRef;
+    form._lwBackdrop = backdrop;
+    form._lwTitleEl = titleEl;
+    form._lwRefEl = refEl;
+    form._lwBodyEl = body;
+    return backdrop;
+  }
+  var toastTimer = null;
+  var toastEl = document.createElement("div");
+  toastEl.className = "lw-toast";
+  toastEl.setAttribute("role", "status");
+  toastEl.hidden = true;
+  document.body.appendChild(toastEl);
+  var PsmModal = {
+    toast: function (message, isError) {
+      toastEl.textContent = message || "已存檔";
+      toastEl.classList.toggle("is-error", !!isError);
+      toastEl.hidden = false;
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { toastEl.hidden = true; }, 3200);
+    },
+    open: function (form, title) {
+      if (!form || !form._lwBackdrop) return;
+      if (form.id !== "form-16-legacy" && form.hasAttribute("data-panel") && form.hidden) {
+        PsmModal.toast("目前已勾選不適用／無案件聲明，若要填寫請先取消上方勾選", true);
+        return;
+      }
+      if (form.hasAttribute("data-hide-until-edit")) form.hidden = false;
+      document.querySelectorAll(".lw-modal-backdrop.is-open").forEach(function (other) {
+        if (other !== form._lwBackdrop) other.classList.remove("is-open");
+      });
+      if (form._lwTitleEl) form._lwTitleEl.textContent = inferModalTitle(form, title);
+      if (form._lwRefEl) {
+        var ref = inferModalRef(form);
+        form._lwRefEl.textContent = ref;
+        form._lwRefEl.hidden = !ref;
+      }
+      form._lwBackdrop.classList.add("is-open");
+      document.body.classList.add("lw-modal-open");
+      if (form._lwBodyEl) form._lwBodyEl.scrollTop = 0;
+      var firstField = form.querySelector('input:not([type="hidden"]):not([readonly]):not([disabled]), select:not([disabled]), textarea:not([disabled])');
+      if (firstField) setTimeout(function () { try { firstField.focus({ preventScroll: true }); } catch (e) {} }, 20);
+    },
+    close: function (form, force) {
+      if (!form || !form._lwBackdrop || !form._lwBackdrop.classList.contains("is-open")) return;
+      if (!force && dirty().indexOf(form) >= 0) {
+        guard(function () { PsmModal.close(form, true); }, null, form);
+        return;
+      }
+      form._lwBackdrop.classList.remove("is-open");
+      if (!document.querySelector(".lw-modal-backdrop.is-open")) document.body.classList.remove("lw-modal-open");
+      if (form.dataset.mode === "edit" || form.classList.contains("editing")) reset(form);
+    }
+  };
+  window.PsmModal = PsmModal;
+  forms().forEach(function (form) { if (isModalEligible(form)) wrapModal(form); });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Escape" || dialog.open) return;
+    var openBackdrop = document.querySelector(".lw-modal-backdrop.is-open");
+    if (!openBackdrop) return;
+    var openForm = openBackdrop.querySelector("form");
+    if (openForm) { ev.preventDefault(); PsmModal.close(openForm); }
   });
 
   function notice(form, message, error) {
@@ -265,9 +426,13 @@
       if (!form) return;
       reset(form);
       mode(form, addModeLabel(form, element));
-      form.scrollIntoView({ block: "center", behavior: "smooth" });
-      var field = form.querySelector('input:not([type="hidden"]):not([readonly]), select:not([disabled]), textarea');
-      if (field) field.focus({ preventScroll: true });
+      if (form._lwBackdrop) {
+        PsmModal.open(form, addModeLabel(form, element));
+      } else {
+        form.scrollIntoView({ block: "center", behavior: "smooth" });
+        var field = form.querySelector('input:not([type="hidden"]):not([readonly]), select:not([disabled]), textarea');
+        if (field) field.focus({ preventScroll: true });
+      }
     } else if (element) {
       bypass = true;
       element.click();
@@ -276,8 +441,17 @@
   }
   document.addEventListener("click", function (ev) {
     if (bypass || ev.defaultPrevented || ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+    var openBtn = ev.target.closest("[data-open-modal]");
+    if (openBtn) {
+      var openForm = document.getElementById(openBtn.dataset.openModal);
+      if (openForm) {
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        PsmModal.open(openForm, openBtn.dataset.modalTitle || openBtn.textContent.trim());
+        return;
+      }
+    }
     var add = ev.target.closest("[data-new-form]");
-    var edit = ev.target.closest("[data-fill-row], .edit-row, .edit-design-code, .edit-limit-review, .edit-mi-plan, .cancel-edit, #design-cancel");
+    var edit = ev.target.closest("[data-fill-row], .edit-row, .edit-design-code, .edit-limit-review, .edit-mi-plan, .edit-eq-material, .cancel-edit, #design-cancel");
     var row = ev.target.closest("[data-edit][data-json]");
     if (!edit && row && !ev.target.closest("a, button, input, select, textarea, label")) edit = row;
     if (add || edit) {
@@ -287,6 +461,7 @@
       if (edit && edit.matches(".edit-design-code")) formId = "form-16";
       if (edit && edit.matches(".edit-limit-review")) formId = "form-limit-review";
       if (edit && edit.matches(".edit-mi-plan")) formId = "form-81";
+      if (edit && edit.matches(".edit-eq-material")) formId = "form-equipment-materials";
       var form = formId ? document.getElementById(formId) : edit.closest("form");
       if (!form) return;
       var action = { kind: add ? "add" : "edit", formId: form.id, data: source && source.dataset.json, design: edit && edit.dataset.json, equipment: edit && edit.dataset.equipment, cancel: !!(edit && edit.matches(".cancel-edit, #design-cancel")) };
@@ -297,9 +472,14 @@
         if (message) message.remove();
         perform(action, element);
         if (!add) {
+          var editCaption = source ? rowCaption(source) : (edit.dataset.equipment || rowCaption(edit.closest("tr")));
           form.dataset.mode = action.cancel ? "add" : "edit";
-          mode(form, action.cancel ? "新增資料" : "正在修改：" + rowCaption(source));
+          mode(form, action.cancel ? "新增資料" : "正在修改：" + editCaption);
           markSaved(form);
+          if (form._lwBackdrop) {
+            if (action.cancel) PsmModal.close(form, true);
+            else PsmModal.open(form, (form.dataset.editLabel || "編輯") + "：" + editCaption);
+          }
         }
       }
       ev.preventDefault(); ev.stopImmediatePropagation();
@@ -318,7 +498,7 @@
   document.addEventListener("submit", function (ev) {
     if (ev.defaultPrevented) return; // Existing master/flow handlers retain their own behavior.
     var form = ev.target;
-    if ((form.getAttribute("method") || "get").toLowerCase() !== "post" || !main.contains(form)) return;
+    if ((form.getAttribute("method") || "get").toLowerCase() !== "post" || (!main.contains(form) && form.dataset.psmForm !== "1")) return;
     if (form.id === "flow-save") return;
     ev.preventDefault();
     if (saving) return;
@@ -428,6 +608,7 @@
             restoredForm.dataset.mode = "edit";
             mode(restoredForm, "正在修改：" + rowCaption(target));
             markSaved(restoredForm);
+            if (restoredForm._lwBackdrop) PsmModal.open(restoredForm, (restoredForm.dataset.editLabel || "編輯") + "：" + rowCaption(target));
           }
         }
       }

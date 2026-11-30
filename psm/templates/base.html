@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ title or "PSM 線上填報" }}</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261130lw">
+  <link rel="stylesheet" href="/static/style.css?v=20261130lw5">
 </head>
 <body class="{{ body_class }}">
 <a class="skip-link" href="#main-content">跳至主要內容</a>
@@ -75,8 +75,8 @@
     </main>
   </div>
 </div>
-<script src="/static/wizard.js?v=20261130lw"></script>
-<script src="/static/flow_editor.js?v=20261130lw"></script>
+<script src="/static/wizard.js?v=20261130lw5"></script>
+<script src="/static/flow_editor.js?v=20261130lw5"></script>
 <script>
 (function () {
   document.querySelectorAll('form[action="/wizard/row/delete"]').forEach(function (form) {
@@ -113,9 +113,9 @@
   }
   function formActionOf(form) { return form.getAttribute("action") || ""; }
   function isContentForm(form) {
-    if (!form || form.classList.contains("inline")) return false;
+    if (!form || form.classList.contains("inline") || form.closest("table")) return false;
     var action = formActionOf(form);
-    return action.indexOf("/wizard/flags") < 0 && action.indexOf("/wizard/reset") < 0 && action.indexOf("/demo/reset") < 0;
+    return action.indexOf("/wizard/flags") < 0 && action.indexOf("/wizard/reset") < 0 && action.indexOf("/demo/reset") < 0 && action.indexOf("/delete") < 0 && action.indexOf("/unlink") < 0;
   }
   function resolveAddForm(table) {
     if (table.dataset.addForm) {
@@ -162,6 +162,6 @@
   });
 })();
 </script>
-<script src="/static/table_ux.js?v=20261130lw"></script>
+<script src="/static/table_ux.js?v=20261130lw5"></script>
 </body>
 </html>

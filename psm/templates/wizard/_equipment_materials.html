@@ -1,6 +1,22 @@
 <div id="equipment-materials">
   <h4>逐台設備填寫材質與規格</h4>
-  <form class="card equipment-material-form" method="post" action="/wizard/1/materials" id="form-equipment-materials">
+  <div class="table-bar">
+    <button type="button" class="btn" data-open-modal="form-equipment-materials" data-modal-title="編輯設備建造材質明細 (表1.6-1)">+ 編輯設備材質明細</button>
+  </div>
+  <div class="table-wrap"><table class="data" data-no-auto-add>
+    <tr><th>設備編號</th><th>設備名稱</th><th>已登錄材質明細</th><th>操作</th></tr>
+    {% for e in eq_all %}
+    <tr>
+      <td>{{ e.equipment_id }}</td>
+      <td>{{ e.name }}</td>
+      <td>{% if e.material_rows %}{% for m in e.material_rows %}{{ m.material_category or '未分類' }}／{{ m.material }}{% if m.part %}（{{ m.part }}）{% endif %}{% if not loop.last %}；{% endif %}{% endfor %}{% else %}<span class="muted">尚未登錄材質</span>{% endif %}</td>
+      <td><button type="button" class="editish edit-eq-material" data-equipment="{{ e.equipment_id }}">編輯材質</button></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4" class="muted">請先於表1.0-3 建立設備</td></tr>
+    {% endfor %}
+  </table></div>
+  <form class="card equipment-material-form" method="post" action="/wizard/1/materials" id="form-equipment-materials" data-modal-size="wide" data-modal-title="編輯設備建造材質明細 (表1.6-1)">
     <label>設備編號 <select name="equipment_id" required data-material-equipment>
       <option value="">（先選設備編號）</option>
       {% for e in equipment %}<option value="{{ e.equipment_id }}" data-material-rows="{{ e.material_rows | tojson | forceescape }}">{{ e.equipment_id }} {{ e.name }}</option>{% endfor %}

@@ -177,3 +177,35 @@ def test_b2_b3_b4_b5_templates_and_per_process_state(tmp_path, monkeypatch):
         txt = p.read_text(encoding="utf-8")
         assert len(re.findall(r"<div\b", txt)) == len(re.findall(r"</div>", txt)), p.name
         assert len(re.findall(r"<section\b", txt)) == len(re.findall(r"</section>", txt)), p.name
+
+
+def test_modal_triggers_present_across_wizard_chapters(tmp_path, monkeypatch):
+    client = _client(tmp_path, monkeypatch, "modals.sqlite")
+    client.post("/wizard/defaults", data={"step": "1"})
+
+    s1 = client.get("/wizard/1").text
+    assert 'data-open-modal="form-site"' in s1
+    assert 'data-open-modal="form-13-overview"' in s1
+    assert 'data-open-modal="form-14-flags"' in s1
+    assert 'data-open-modal="form-equipment-materials"' in s1
+    assert 'data-add-form="form-limit-review"' in s1
+    assert 'data-modal-size="wide"' in s1
+
+    s2 = client.get("/wizard/2").text
+    assert 'data-open-modal="form-21-methods"' in s2
+    assert 'data-open-modal="form-22-qty"' in s2
+
+    s3 = client.get("/wizard/3").text
+    assert 'data-add-form="form-labor"' in s3
+    assert 'data-open-modal="form-32-proc"' in s3
+
+    s8 = client.get("/wizard/8").text
+    assert 'data-new-form="form-mi-fail"' in s8
+    assert 'data-new-form="form-mi-fail-gap"' in s8
+
+    s9 = client.get("/wizard/9").text
+    assert 'data-add-form="form-91"' in s9
+    assert 'data-open-modal="form-9-yn"' in s9
+
+    s14 = client.get("/wizard/14").text
+    assert 'data-new-form="form-secret-upload"' in s14

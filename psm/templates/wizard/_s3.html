@@ -3,20 +3,20 @@
 <section class="sec">
   <h3>說明勞工如何參與各項安全管理工作 <small class="table-ref">表3.1-1</small></h3>
   <p class="note">依現場實際作法新增參與項目，填寫參與方式與人員；可逐項修改或刪除。要完成本章，十三項都需要有參與方式。程序書可在下方上傳。</p>
-  {% if labor_grid %}
-    <div class="table-wrap">
-    <table class="data labor-grid">
-      <tr><th>製程安全管理項目</th><th>參與方式或主要參與活動</th><th>參與人員或部門</th><th>備註</th><th>操作</th></tr>
-      {% for r in labor_grid %}
-      <tr data-fill-form="form-labor" data-json="{{ {'item': r.item, 'how': r.how, 'who': r.who, 'note': r.note} | tojson | forceescape }}">
-        <td>{{ r.item }}</td><td>{{ r.how }}</td><td>{{ r.who }}</td><td>{{ r.note }}</td>
-        <td><button class="editish" type="button" data-fill-row>編輯</button> <form class="inline" method="post" action="/wizard/row/delete" data-confirm="刪除這項參與方式？"><input type="hidden" name="step" value="3"><input type="hidden" name="row_id" value="{{ r.row_id }}"><button class="linkish" type="submit">刪除</button></form></td>
-      </tr>
-      {% endfor %}
-    </table>
-    </div>
-  {% endif %}
-  <form class="grid card" id="form-labor" method="post" action="/wizard/3/labor">
+  <div class="table-wrap">
+  <table class="data labor-grid" data-add-form="form-labor" data-add-label="新增參與項目">
+    <tr><th>製程安全管理項目</th><th>參與方式或主要參與活動</th><th>參與人員或部門</th><th>備註</th><th>操作</th></tr>
+    {% for r in labor_grid %}
+    <tr data-fill-form="form-labor" data-json="{{ {'item': r.item, 'how': r.how, 'who': r.who, 'note': r.note} | tojson | forceescape }}">
+      <td>{{ r.item }}</td><td>{{ r.how }}</td><td>{{ r.who }}</td><td>{{ r.note }}</td>
+      <td><button class="editish" type="button" data-fill-row>編輯</button> <form class="inline" method="post" action="/wizard/row/delete" data-confirm="刪除這項參與方式？"><input type="hidden" name="step" value="3"><input type="hidden" name="row_id" value="{{ r.row_id }}"><button class="linkish" type="submit">刪除</button></form></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="muted">尚未登錄勞工參與項目</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+  <form class="grid card" id="form-labor" method="post" action="/wizard/3/labor" data-add-label="新增參與項目" data-edit-label="更新參與項目">
     <label>參與項目 <select name="item" required><option value="">（請選擇）</option>{% for item in labor_items %}<option value="{{ item }}">{{ item }}</option>{% endfor %}</select></label>
     <label>參與方式或活動 <input name="how" required placeholder="例如：參加評估會議並提出改善意見"></label>
     <label>參與人員或部門 <input name="who" list="labor-who" placeholder="例如：操作課或所有勞工"></label>
@@ -28,7 +28,11 @@
     <button type="submit">儲存參與項目</button>
   </form>
   <h4>程序書附件</h4>
-  <form class="grid card" method="post" action="/wizard/3/proc" enctype="multipart/form-data">
+  <div class="lw-inline-bar card">
+    <div><strong>程序書與計畫附件 <span class="table-ref">3.2</span></strong><div class="muted">{% if fl.get('labor_see_also')=='1' %}已註明見其他已上傳文件{% elif fl.get('labor_file_name') %}{{ fl.get('labor_file_name') }}{% if fl.get('labor_date') %}（日期：{{ fl.get('labor_date') }}）{% endif %}{% else %}尚未上傳勞工參與程序書{% endif %}</div></div>
+    <button type="button" class="btn" data-open-modal="form-32-proc" data-modal-title="程序書與計畫附件 (3.2)">編輯／上傳程序書附件</button>
+  </div>
+  <form class="grid card" method="post" action="/wizard/3/proc" enctype="multipart/form-data" id="form-32-proc" data-modal-title="程序書與計畫附件 (3.2)">
     <label>文件名稱（可留空，預設使用檔名） <input name="labor_file" value="{{ fl.get('labor_file_name','') }}"></label>
     <label>日期 <input name="labor_date" type="date" value="{{ fl.get('labor_date','') }}"></label>
     <label>程序書檔案 <input type="file" name="file"></label>

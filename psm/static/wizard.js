@@ -539,7 +539,7 @@
     document.addEventListener("click", function (event) {
       var button = event.target.closest(".edit-mi-plan"); if (!button) return;
       miEq.value = button.getAttribute("data-equipment") || ""; miEq.dispatchEvent(new Event("change"));
-      miPlanForm.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (!miPlanForm.closest(".lw-modal-backdrop")) miPlanForm.scrollIntoView({ behavior: "smooth", block: "start" });
     });
     loadMiDevice();
   }
@@ -611,7 +611,7 @@
     limitEq.value = button.getAttribute("data-equipment") || "";
     limitEq.dispatchEvent(new Event("change"));
     var form = byId("form-limit-review");
-    if (form) form.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (form && !form.closest(".lw-modal-backdrop")) form.scrollIntoView({ behavior: "smooth", block: "center" });
   });
 
   function fileNameFrom(path) {
@@ -1060,7 +1060,7 @@
     }
     refreshHazardPickers(form, true);
     applyGates();
-    form.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (!form.closest(".lw-modal-backdrop")) form.scrollIntoView({ behavior: "smooth", block: "center" });
     if (button) button.setAttribute("aria-pressed", "true");
   }
 
@@ -1092,7 +1092,7 @@
       placePicks("linked_cas", data.linked_cas_list || data.linked_cas || []);
     }
     if (kind === "chemical") syncMixtureEditor(data);
-    form.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (!form.closest(".lw-modal-backdrop")) form.scrollIntoView({ block: "center", behavior: "smooth" });
     var firstField = form.querySelector('input:not([type="hidden"]):not([type="file"])');
     if (firstField) firstField.focus({ preventScroll: true });
   });
@@ -1640,7 +1640,7 @@
       designForm.classList.add("editing");
       if (designSubmit) designSubmit.textContent = designForm.getAttribute("data-edit-label") || "更新設計規範";
       if (designCancel) designCancel.hidden = false;
-      designForm.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (!designForm.closest(".lw-modal-backdrop")) designForm.scrollIntoView({ block: "center", behavior: "smooth" });
     });
   }
 
@@ -1729,8 +1729,12 @@
       }
     }).catch(function () { /* 儲存已完成，狀態會在下次開頁更新。 */ });
   }
+  function modalAnchor(form) {
+    return (form && (form._lwPlaceholder || (form.closest && form.closest(".lw-modal-backdrop")))) || form;
+  }
   function headingBefore(form) {
-    var node = form.previousElementSibling;
+    var anchor = modalAnchor(form);
+    var node = anchor ? anchor.previousElementSibling : null;
     while (node) {
       if (/^H[2-4]$/.test(node.tagName)) return node;
       node = node.previousElementSibling;
@@ -1738,7 +1742,8 @@
     return null;
   }
   function tableBefore(form) {
-    var node = form.previousElementSibling;
+    var anchor = modalAnchor(form);
+    var node = anchor ? anchor.previousElementSibling : null;
     while (node) {
       if (node.matches && node.matches("table.data") && !node.classList.contains("nest")) return node;
       if (node.querySelector) {
@@ -2144,6 +2149,10 @@
         if (head) head.dataset.catalogGen = String(loadCatalog().gen || 0);
         formNote(form, result.data.message || "已存檔", false);
         if (window.PsmFormUX) window.PsmFormUX.markSaved(form, submittedSnapshot);
+        if (window.PsmModal) {
+          window.PsmModal.close(form, true);
+          window.PsmModal.toast(result.data.message || "已存檔");
+        }
         refreshCoreStatus(form);
         pageScroll().scrollTop = top;
         if (kind === "chemical") {
@@ -2193,8 +2202,10 @@
         pageScroll().scrollTop = top;
         formNote(siteForm, (result.data && result.data.message) || (result.ok ? "已存檔" : "沒有存成"), !(result.ok && result.data && result.data.ok));
         if (result.ok && result.data && result.data.ok) {
-          refreshCoreStatus(siteForm);
           if (window.PsmFormUX) window.PsmFormUX.markSaved(siteForm, submittedSnapshot);
+          if (window.PsmModal) window.PsmModal.close(siteForm, true);
+          window.location.reload();
+          return;
         }
       }).catch(function () {
         formNote(siteForm, "沒有存成", true);
@@ -2305,18 +2316,16 @@
   wireProcessFilter(byId("moc-processes"), [byId("moc-equipment"), byId("moc-chemicals")], true);
   wireProcessFilter(byId("emg-processes"), [byId("emg-equipment"), byId("emg-chemicals")], true);
 
-  // 表1.0-1 site summary toggle
-  var editSiteBtn = byId("lw-edit-site-btn");
-  var siteEditorForm = byId("form-site");
-  if (editSiteBtn && siteEditorForm) {
-    editSiteBtn.addEventListener("click", function () {
-      var opening = siteEditorForm.hidden;
-      siteEditorForm.hidden = !opening;
-      editSiteBtn.setAttribute("aria-expanded", opening ? "true" : "false");
-      editSiteBtn.textContent = opening ? "收合編輯場所資料" : "編輯場所資料";
-      if (opening) siteEditorForm.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    });
-  }
+  // 表1.6-1 equipment material modal row trigger
+  document.addEventListener("click", function (event) {
+    var btn = event.target.closest(".edit-eq-material");
+    if (!btn) return;
+    var matForm = byId("form-equipment-materials");
+    var matEq = matForm && matForm.querySelector("[data-material-equipment]");
+    if (!matEq) return;
+    matEq.value = btn.getAttribute("data-equipment") || "";
+    matEq.dispatchEvent(new Event("change"));
+  });
 
   // 凌網 style: collapsible sidebar + collapsible top stepper + sub-table pagination
   var layoutEl = document.querySelector(".layout");

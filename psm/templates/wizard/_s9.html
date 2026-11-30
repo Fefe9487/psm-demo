@@ -3,9 +3,8 @@
 <section class="sec">
   <h3>指定需要動火許可的管制區域 <small class="table-ref">表9.1-1</small></h3>
   <p class="note">填報主體是管制區域，選表1.0-5；是否防爆帶出表1.8-1。管線維修或工程動火都要列舉管制區域。</p>
-  {% if hotwork_zones %}
   <div class="table-wrap">
-  <table class="data">
+  <table class="data" data-add-form="form-91" data-add-label="新增 9.1-1 列">
     <tr><th>區域</th><th>名稱</th><th>防爆</th><th>防爆說明</th><th>防護原因</th><th>操作</th></tr>
     {% for z in hotwork_zones %}
     <tr data-fill-form="form-91" data-json="{{ z | tojson | forceescape }}">
@@ -15,10 +14,11 @@
       <td>{{ z.explosion_note or '' }}</td>
       <td>{{ z.protection_reason }}</td><td><button class="editish" type="button" data-fill-row>修改</button> <form class="inline" method="post" action="/wizard/item/delete" data-confirm="刪除這個動火管制區域？"><input type="hidden" name="kind" value="hotwork_zone"><input type="hidden" name="area_code" value="{{ z.area_code }}"><button class="linkish" type="submit">刪除</button></form></td>
     </tr>
+    {% else %}
+    <tr><td colspan="6" class="muted">尚未登錄動火管制區域</td></tr>
     {% endfor %}
   </table>
   </div>
-  {% endif %}
   <form class="grid card" method="post" action="/wizard/row" id="form-91" data-add-label="新增 9.1-1 列" data-edit-label="更新 9.1-1 列">
     <input type="hidden" name="step" value="9"><input type="hidden" name="section" value="9.1z">
     <label>管制區域
@@ -30,7 +30,11 @@
     <label>列舉動火區域防護原因 <input name="protection_reason" required></label>
     <button type="submit">新增 9.1-1 列</button>
   </form>
-  <form class="yn-grid card" method="post" action="/wizard/flags">
+  <div class="lw-inline-bar card">
+    <div><strong>動火許可確認事項</strong><div class="muted">確認動火作業程序與管制要求項目</div></div>
+    <button type="button" class="btn secondary" data-open-modal="form-9-yn" data-modal-title="動火許可確認事項 (表9.1-1)">編輯確認事項</button>
+  </div>
+  <form class="yn-grid card" method="post" action="/wizard/flags" id="form-9-yn" data-modal="1" data-modal-title="動火許可確認事項 (表9.1-1)">
     <input type="hidden" name="step" value="9">
     {% for k, label in yn9 %}
     <label>{{ label }}

@@ -23,6 +23,10 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
+html, body {
+  width: 100%;
+  min-width: 0;
+}
 body {
   margin: 0;
   font-family: "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
@@ -36,6 +40,7 @@ a { color: var(--lw-blue); }
 .layout {
   display: grid;
   grid-template-columns: 236px minmax(0, 1fr);
+  width: 100%;
   min-height: 100vh;
   min-width: 0;
   transition: grid-template-columns 0.18s ease;
@@ -900,7 +905,9 @@ label.hazard-option { display: flex; flex-direction: row; align-items: flex-star
 .mi-plan-table td:first-child { min-width: 200px; }
 .mi-plan-table td:nth-child(2) { min-width: 270px; }
 .mi-plan-table td:last-child { min-width: 80px; }
-.mi-plan-table td input, .mi-plan-table td select { display: block; margin-bottom: 0.35rem; }
+.mi-plan-table td input { display: block; margin-bottom: 0.35rem; min-width: 10.5rem; }
+table.mi-plan-table td:nth-child(6) { min-width: 185px; }
+table.mi-plan-table td select { margin-bottom: 0.35rem; min-width: 11rem; }
 .mi-plan-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.8rem; }
 @media (max-width: 620px) { .mi-damage-options { grid-template-columns: 1fr; } }
 
@@ -1163,4 +1170,146 @@ button.flow-danger { background: var(--lw-danger-soft); color: var(--lw-danger);
   .ux-table-wrap > table.data > :is(thead, tbody) > tr > .ux-actions { min-width: 10.5rem; }
   .floor-actions { flex-wrap: wrap; }
   .wiz-nav .btn { text-align: center; flex: 1; }
+}
+
+/* 凌網風格彈窗 (Universal Modal) 與摘要列 */
+.lw-inline-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  border-left: 4px solid var(--lw-blue);
+}
+.lw-inline-bar strong { font-size: 0.92rem; color: #0f172a; }
+.lw-inline-bar .muted { margin-top: 0.18rem; }
+
+body.lw-modal-open { overflow: hidden; }
+body.lw-modal-open .layout .ux-table-wrap :is(th, td) { position: static; }
+.lw-modal-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgba(15, 23, 42, 0.56);
+}
+.lw-modal-backdrop.is-open { display: flex; }
+
+@keyframes lwModalIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.lw-modal-dialog {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  background: #fff;
+  border-radius: 12px;
+  width: min(92vw, 760px);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--lw-border);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+  animation: lwModalIn 0.16s ease-out;
+}
+.lw-modal-dialog.is-wide { width: min(95vw, 1180px); }
+
+.lw-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1.35rem;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+.lw-modal-title-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
+.lw-modal-title { margin: 0; font-size: 1.04rem; font-weight: 700; color: #0f172a; }
+.lw-modal-ref {
+  display: inline-block;
+  padding: 0.12rem 0.5rem;
+  border-radius: 4px;
+  background: var(--lw-blue-bright);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.lw-modal-close {
+  background: transparent;
+  color: #64748b;
+  border: 1px solid transparent;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  font-size: 1.35rem;
+  line-height: 1;
+  border-radius: 6px;
+  flex: 0 0 auto;
+}
+.lw-modal-close:hover { background: #e2e8f0; color: #0f172a; }
+
+.lw-modal-body {
+  background: #fff;
+  padding: 1.2rem 1.4rem 1.4rem;
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+.lw-modal-body > form.card,
+.lw-modal-body > form.grid.card {
+  border: 0;
+  border-top: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+}
+.lw-modal-body .ux-mode {
+  background: #f0f9ff;
+  border: 1px solid #38bdf8;
+  color: #0369a1;
+  border-radius: 8px;
+  padding: 0.65rem 0.9rem;
+  margin-bottom: 0.9rem;
+  font-size: 0.84rem;
+  border-bottom: 1px solid #38bdf8;
+}
+.lw-modal-body form.grid.card.editing { outline: 0; }
+.lw-modal-body .cancel-edit,
+.lw-modal-body #design-cancel { display: none !important; }
+.lw-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.65rem;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 0.9rem;
+  margin-top: 0.4rem;
+}
+
+.lw-toast {
+  position: fixed;
+  top: 64px;
+  right: 1.25rem;
+  z-index: 75;
+  padding: 0.65rem 1.1rem;
+  border-radius: 8px;
+  background: #15803d;
+  color: #fff;
+  font-size: 0.86rem;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+}
+.lw-toast.is-error { background: var(--lw-danger); }
+
+@media (max-width: 620px) {
+  .lw-modal-backdrop { padding: 0.5rem; }
+  .lw-modal-dialog, .lw-modal-dialog.is-wide { width: 100%; max-height: 94vh; }
+  .lw-modal-body { padding: 1rem; }
 }
