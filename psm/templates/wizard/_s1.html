@@ -274,11 +274,11 @@
       <select name="basis">{% for b in ratio_bases %}<option>{{ b }}</option>{% endfor %}</select>
     </label>
     <div class="span-all mix-only" id="mix-nest-wrap">
-      <p class="note">成分列在這張巢狀表。可加多列，一次存進同一張混合物。</p>
-      <table class="data nest" data-no-auto-add id="mix-nest">
-        <tr><th>CAS</th><th>名稱</th><th>製程功能</th><th>危害說明</th><th>比例下限 wt%</th><th>比例上限 wt%</th><th>常用狀況相態</th><th>水溶液別（依 SDS）</th><th></th></tr>
+      <p class="note">成分列在這張巢狀表。可加多列，一次存進同一張混合物（表格可左右捲動）。</p>
+      <div class="table-wrap"><table class="data nest" data-no-auto-add id="mix-nest">
+        <thead><tr><th>CAS</th><th>名稱</th><th>製程功能</th><th>危害說明</th><th>比例下限 wt%</th><th>比例上限 wt%</th><th>常用狀況相態</th><th>水溶液別（依 SDS）</th><th>操作</th></tr></thead>
         <tbody id="mix-body"></tbody>
-      </table>
+      </table></div>
       <button type="button" id="mix-add">加一列成分</button>
       <template id="mix-row-tpl">
         <tr>
