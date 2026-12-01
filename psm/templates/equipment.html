@@ -8,7 +8,7 @@
 <table class="data">
   <tr>
     <th>設備編號</th><th>名稱</th><th>類型</th><th>動力</th><th>操作分類</th>
-    <th>製程編號</th><th>製程名稱</th><th>操作權責</th><th>維護權責</th><th>區域</th><th>危險性機械或設備</th><th>高壓氣體特定設備或容器</th>
+    <th>製程編號</th><th>製程名稱</th><th>操作權責</th><th>維護權責</th><th>區域</th><th>超壓保護</th><th>危險性機械或設備</th><th>高壓氣體特定設備或容器</th>
   </tr>
   {% for e in equipment %}
   <tr>
@@ -17,7 +17,7 @@
     <td>{{ e.process_id }}</td><td>{{ e.process_name }}</td>
     <td>{{ e.operating_dept_id }} {{ e.operating_dept_name }}</td>
     <td>{{ e.maint_dept_id }} {{ e.maint_dept_name }}</td>
-    <td>{{ e.area_code }}</td><td>{{ '是' if e.is_regulated_machinery else '否' }}</td><td>{{ '是' if e.is_high_pressure_gas else '否' }}</td>
+    <td>{{ e.area_code }}</td><td>{{ '是' if e.has_overpressure else '否' }}</td><td>{{ '是' if e.is_regulated_machinery else '否' }}</td><td>{{ '是' if e.is_high_pressure_gas else '否' }}</td>
   </tr>
   {% endfor %}
 </table>
@@ -51,6 +51,7 @@
   </label>
   <p class="note">建造材料填附表1.6-1。安全關鍵性只在附表8.1-1篩選，不在設備建檔勾選。</p>
   <label>法令證明備註（選填） <input name="legal_cert_type"></label>
+  <label class="chk"><input type="checkbox" name="has_overpressure"> 有超壓保護（須於表1.5-1 說明壓力上下界線）</label>
   <label class="chk"><input type="checkbox" name="is_regulated_machinery"> 危險性機械或設備</label>
   <label class="chk"><input type="checkbox" name="is_high_pressure_gas"> 高壓氣體特定設備或容器</label>
   <p class="note">勾選任一類別的設備會列入表1.11-1，合格證號碼及有效期限於該表填寫。</p>

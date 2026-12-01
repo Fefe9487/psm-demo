@@ -481,7 +481,7 @@ def register_wizard(app, *, get_conn, render, redirect_ok, redirect_err):
                               COALESCE(NULLIF(m.material_category, ''), e.material_category) AS material_category,
                               m.spec AS design_spec,
                               e.area_code,
-                              e.is_regulated_machinery, e.is_high_pressure_gas, e.legal_cert_type
+                              e.is_regulated_machinery, e.is_high_pressure_gas, e.has_overpressure, e.legal_cert_type
                        FROM equipment e
                        LEFT JOIN equipment_material m ON m.equipment_id=e.equipment_id
                        WHERE e.site_id=? ORDER BY e.equipment_id""",
@@ -1116,6 +1116,7 @@ def register_wizard(app, *, get_conn, render, redirect_ok, redirect_err):
         is_safety_critical: str = Form(""),
         is_regulated_machinery: str = Form(""),
         is_high_pressure_gas: str = Form(""),
+        has_overpressure: str = Form(""),
         legal_cert_type: str = Form(""),
     ):
         conn = get_conn()
@@ -1148,6 +1149,7 @@ def register_wizard(app, *, get_conn, render, redirect_ok, redirect_err):
                     "is_safety_critical": is_safety_critical or True,
                     "is_regulated_machinery": is_regulated_machinery,
                     "is_high_pressure_gas": is_high_pressure_gas,
+                    "has_overpressure": has_overpressure,
                     "legal_cert_type": legal_cert_type,
                     **({"material_rows": nested} if nested is not None else {}),
                 },
@@ -1165,6 +1167,7 @@ def register_wizard(app, *, get_conn, render, redirect_ok, redirect_err):
                 "power_kind": power_kind,
                 "is_regulated_machinery": is_regulated_machinery,
                 "is_high_pressure_gas": is_high_pressure_gas,
+                "has_overpressure": 1 if svc._b(has_overpressure) else 0,
                 "legal_cert_type": legal_cert_type,
                 "material_rows": material_details.rows_for_equipment(conn, equipment_id),
             }
@@ -1438,7 +1441,7 @@ def register_wizard(app, *, get_conn, render, redirect_ok, redirect_err):
                 return blocked
             equipment_id = str(form.get("equipment_id") or "").strip()
             equipment = conn.execute(
-                "SELECT process_id FROM equipment WHERE equipment_id=? AND site_id=?",
+                "SELECT process_id, has_overpressure FROM equipment WHERE equipment_id=? AND site_id=?",
                 (equipment_id, WIZARD_SITE_ID),
             ).fetchone()
             if not equipment:
@@ -1448,6 +1451,8 @@ def register_wizard(app, *, get_conn, render, redirect_ok, redirect_err):
                 selected = [str(form.get("parameter")).strip()]
             if len(selected) != len(set(selected)) or any(p not in wiz.LIMIT_PARAMETERS for p in selected):
                 return redirect_err("/wizard/1", "1.5 檢討參數只能各選一次壓力、溫度、流量或組成")
+            if equipment["has_overpressure"] and "壓力" not in selected:
+                return redirect_err("/wizard/1", f"設備 {equipment_id} 已宣告超壓保護，表1.5-1 必須勾選「壓力」並說明上下界線")
             no_parameter_reason = str(form.get("no_parameter_reason") or "").strip()
             if not selected and not no_parameter_reason:
                 return redirect_err("/wizard/1", "未選界限參數須說明不適用原因")
@@ -1481,6 +1486,13 @@ def register_wizard(app, *, get_conn, render, redirect_ok, redirect_err):
                         return redirect_err("/wizard/1", f"{param}{label}未填數值須說明不適用原因")
                 if not unit or numeric_sides == 0:
                     return redirect_err("/wizard/1", f"{param}須有計算單位及至少一個方向的實際數值")
+                if equipment["has_overpressure"] and param == "壓力":
+                    try:
+                        p_high_valid = Decimal(values["design_high"]).is_finite() and Decimal(values["safety_high"]).is_finite()
+                    except InvalidOperation:
+                        p_high_valid = False
+                    if not p_high_valid or values["high_na_reason"]:
+                        return redirect_err("/wizard/1", f"設備 {equipment_id} 已宣告超壓保護，表1.5-1 壓力上限須填操作範圍與安全界限數值，不可標示不適用")
                 old = conn.execute("SELECT limit_id FROM equipment_limit WHERE equipment_id=? AND parameter=?",
                                    (equipment_id, param)).fetchall()
                 if len(old) > 1:

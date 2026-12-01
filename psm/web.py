@@ -545,6 +545,7 @@ def equipment_save(
     is_safety_critical: str = Form(""),
     is_regulated_machinery: str = Form(""),
     is_high_pressure_gas: str = Form(""),
+    has_overpressure: str = Form(""),
 ):
     conn = get_conn()
     try:
@@ -566,6 +567,7 @@ def equipment_save(
                 "is_safety_critical": is_safety_critical,
                 "is_regulated_machinery": is_regulated_machinery,
                 "is_high_pressure_gas": is_high_pressure_gas,
+                "has_overpressure": has_overpressure,
             },
         )
     except PsmError as e:

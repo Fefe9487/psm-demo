@@ -880,6 +880,28 @@ label.hazard-option { display: flex; flex-direction: row; align-items: flex-star
 .limit-choice-grid > label { padding: 0.65rem 0.8rem; border: 1px solid var(--lw-border); border-radius: 6px; cursor: pointer; min-height: 44px; box-sizing: border-box; }
 .limit-choice-grid > label:has(input:checked) { background: var(--lw-blue-soft); border-color: var(--lw-blue); color: var(--lw-blue-dark); }
 .limit-none-reason { margin: 0.7rem 0 1rem; }
+.lw-overpressure-hint {
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 8px;
+  border: 1px solid #f59e0b;
+  background: #fffbeb;
+  color: #92400e;
+  font-weight: 600;
+}
+.badge {
+  display: inline-block;
+  padding: 0.12rem 0.45rem;
+  margin-left: 0.3rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+  font-size: 0.72rem;
+  font-weight: 700;
+  vertical-align: middle;
+  white-space: nowrap;
+}
 .limit-panel { border: 1px solid var(--lw-border); border-radius: 8px; padding: 0.85rem; margin: 0 0 0.8rem; background: #f8fafc; }
 .limit-panel-head { display: flex; justify-content: space-between; align-items: end; gap: 1rem; }
 .limit-panel-head h4 { margin: 0 0 0.4rem; }

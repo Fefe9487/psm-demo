@@ -125,7 +125,6 @@
     <label>連續或批次
       <select name="mode">{% for m, lab in PROCESS_MODE_LABEL.items() %}<option value="{{ m }}">{{ lab }}</option>{% endfor %}</select>
     </label>
-    <label class="chk"><input type="checkbox" name="has_overpressure"> 有超壓保護</label>
     <label class="chk"><input type="checkbox" name="has_chemical_reaction"> 有化學反應</label>
     <label class="chk"><input type="checkbox" name="is_loading"> 裝卸或輸送</label>
     <label class="chk"><input type="checkbox" name="is_downstream"> 後段處理</label>
@@ -140,14 +139,14 @@
   <h3>登錄設備及維護部門 <small class="table-ref">表1.0-3</small></h3>
   <div class="table-wrap">
   <table class="data">
-    <tr><th>設備編號</th><th>名稱</th><th>製程</th><th>類型</th><th>維護部門</th></tr>
+    <tr><th>設備編號</th><th>名稱</th><th>製程</th><th>類型</th><th>維護部門</th><th>超壓保護</th></tr>
     {% for e in equipment %}
     <tr data-edit="equipment" data-json="{{ e | tojson | forceescape }}">
       <td>{{ e.equipment_id }}</td><td>{{ e.name }}</td><td>{{ e.process_id }}</td>
-      <td>{{ e.equipment_type }}</td><td>{{ e.maint_dept_id }}</td>
+      <td>{{ e.equipment_type }}</td><td>{{ e.maint_dept_id }}</td><td>{{ '是' if e.has_overpressure else '否' }}</td>
     </tr>
     {% else %}
-    <tr><td colspan="5" class="muted">尚未建立設備</td></tr>
+    <tr><td colspan="6" class="muted">尚未建立設備</td></tr>
     {% endfor %}
   </table>
   </div>
@@ -179,6 +178,7 @@
     </label>
     {% include "_material_rows.html" %}
     <p class="note">安全關鍵性在附表8.1-1篩選，設備建檔不勾。</p>
+    <label class="chk"><input type="checkbox" name="has_overpressure"> 有超壓保護（須於表1.5-1 說明壓力上下界線）</label>
     <label class="chk"><input type="checkbox" name="is_regulated_machinery" data-gate="eq-cert"> 第 16 條危險性機械或設備</label>
     <label class="chk"><input type="checkbox" name="is_high_pressure_gas" data-gate="eq-cert"> 高壓氣體特定設備或容器</label>
     <label data-panel="eq-cert" data-show="on" hidden>法令證明備註（選填） <input name="legal_cert_type"></label>
@@ -599,7 +599,7 @@
   <p class="note">每台設備都須確認適用的安全界限項目、實際內容物及單次操作量。內容物只選該設備實際裝填或流經的化學品與 SDS；安全上下限不得填品質管制用操作界限。</p>
   <div class="table-wrap"><table class="data" data-add-form="form-limit-review" data-add-label="填寫設備安全上下限">
     <tr><th>設備</th><th>已確認項目</th><th>單次操作量</th><th>內容物</th><th>不適用／無內容物理由</th><th>狀態</th><th>操作</th></tr>
-    {% for r in limit_reviews %}<tr><td>{{ r.equipment_id }} {{ r.name }}</td><td>{{ r.selected or '無' }}</td><td>{{ r.batch }}</td><td>{{ r.content or '無' }}</td><td>{{ r.no_parameter_reason }} {{ r.no_content_reason }}</td><td>{{ '已登錄，仍須檢核欄位' if r.reviewed else '待確認' }}</td><td><button class="editish edit-limit-review" type="button" data-equipment="{{ r.equipment_id }}">編輯</button></td></tr>{% endfor %}
+    {% for r in limit_reviews %}<tr><td>{{ r.equipment_id }} {{ r.name }}{% if r.has_overpressure %} <span class="badge">超壓保護</span>{% endif %}</td><td>{{ r.selected or '無' }}</td><td>{{ r.batch }}</td><td>{{ r.content or '無' }}</td><td>{{ r.no_parameter_reason }} {{ r.no_content_reason }}</td><td>{{ '已登錄，仍須檢核欄位' if r.reviewed else '待確認' }}</td><td><button class="editish edit-limit-review" type="button" data-equipment="{{ r.equipment_id }}">編輯</button></td></tr>{% endfor %}
   </table></div>
   <div class="table-wrap">
   <table class="data">

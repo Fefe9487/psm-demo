@@ -141,7 +141,7 @@ def seed_demo(conn: sqlite3.Connection) -> None:
             "operating_dept_id": "D-OPS",
             "mode": "continuous",
             "has_chemical_reaction": False,
-            "has_overpressure": True,
+            "has_overpressure": False,
             "is_special": False,
             "is_loading": False,
             "is_downstream": False,
@@ -285,6 +285,7 @@ def seed_demo(conn: sqlite3.Connection) -> None:
             "is_safety_critical": False,
             "is_regulated_machinery": True,
             "is_high_pressure_gas": False,
+            "has_overpressure": True,
         },
         {
             "equipment_id": "P-101",
@@ -359,6 +360,7 @@ def seed_demo(conn: sqlite3.Connection) -> None:
                 "maint_dept_id": "D-MAINT",
                 "alias": None,
                 "is_high_pressure_gas": row.get("is_high_pressure_gas", False),
+                "has_overpressure": row.get("has_overpressure", False),
             }
         )
         svc.save_equipment(conn, row)
@@ -552,9 +554,15 @@ def seed_demo(conn: sqlite3.Connection) -> None:
     conn.execute(
         """INSERT INTO equipment_limit(equipment_id, parameter, unit, design_high,
             design_low, safety_high, safety_low, note)
-           VALUES ('T-101','壓力','kgf/cm²','3.5','-0.05','3.0','-0.02','表壓。連續操作，單次操作量不適用。設計範圍，非品質界限'),
-                  ('T-101','溫度','℃','60','-10','55','0',NULL),
-                  ('T-101','液位','%','100','0','90','10',NULL)"""
+           VALUES ('T-101','壓力','kgf/cm²','3.0','-0.02','3.5','-0.05','表壓。連續操作，單次操作量不適用。設計範圍與安全界限'),
+                  ('T-101','溫度','℃','55','0','60','-10',NULL),
+                  ('T-101','液位','%','90','10','100','0',NULL)"""
+    )
+    conn.execute(
+        """INSERT OR REPLACE INTO equipment_operating_review(
+            equipment_id, selected_parameters, no_parameter_reason, batch_quantity,
+            batch_unit, batch_na_reason, no_content_reason
+        ) VALUES ('T-101','["壓力","溫度"]','',NULL,'','連續操作，單次操作量不適用','')"""
     )
     for mat in (
         {"equipment_id": "T-101", "material": "CS A283", "spec": "API 650", "corrosion_allowance": "3 mm"},

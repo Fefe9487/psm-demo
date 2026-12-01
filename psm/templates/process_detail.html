@@ -8,7 +8,6 @@
   <p>操作權責 <strong>{{ process.operating_dept_id }}</strong> {{ process.operating_dept_name }}
 　連續／批次 {{ PROCESS_MODE_LABEL[process.mode] }}
 　化學反應 {{ '是' if process.has_chemical_reaction else '否' }}
-　過壓保護 {{ '是' if process.has_overpressure else '否' }}
 　裝卸單元 {{ '是' if process.is_loading else '否' }}
 　後段處理 {{ '是' if process.is_downstream else '否' }}</p>
   {% if process.overview %}

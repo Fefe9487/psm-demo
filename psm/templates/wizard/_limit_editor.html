@@ -2,12 +2,13 @@
   <label class="limit-equipment-label">設備編號
     <select name="equipment_id" id="limit-eq" required>
       <option value="">（先選設備編號）</option>
-      {% for e in eq_all %}<option value="{{ e.equipment_id }}" data-process="{{ e.process_id }}" data-name="{{ e.name }}" data-review="{{ limit_form_data.get(e.equipment_id, {}) | tojson | forceescape }}">{{ e.equipment_id }} {{ e.name }}</option>{% endfor %}
+      {% for e in eq_all %}<option value="{{ e.equipment_id }}" data-process="{{ e.process_id }}" data-name="{{ e.name }}" data-overpressure="{{ 1 if e.has_overpressure else 0 }}" data-review="{{ limit_form_data.get(e.equipment_id, {}) | tojson | forceescape }}">{{ e.equipment_id }} {{ e.name }}</option>{% endfor %}
     </select>
   </label>
   <p class="note">先選設備，再勾選須檢討的項目。每勾一項，下方會展開對應的上下限表格。</p>
   <fieldset class="limit-device-body" data-limit-device-body disabled hidden>
     <legend class="sr-only">這台設備的安全界限與內容物</legend>
+    <p class="note lw-overpressure-hint" data-limit-overpressure-hint hidden>此設備已於表1.0-3 宣告「有超壓保護」，須勾選「壓力」並填寫壓力上限之操作範圍與安全界限（下限須填數值或不適用理由）。</p>
     <fieldset class="limit-choices"><legend>須檢討的項目（可複選）</legend>
       <div class="limit-choice-grid">
         {% for name, key in [('壓力','p'),('溫度','t'),('流量','f'),('組成','c')] %}

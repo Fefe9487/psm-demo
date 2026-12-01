@@ -565,13 +565,14 @@
       var form = byId("form-limit-review");
       if (!form) return;
       var opt = limitEq.options[limitEq.selectedIndex];
+      var overpressure = opt && opt.getAttribute("data-overpressure") === "1";
       var data = {};
       try { data = JSON.parse(opt && opt.getAttribute("data-review") || "{}"); } catch (err) { data = {}; }
       Array.prototype.forEach.call(form.querySelectorAll("input[name]:not([type=checkbox])"), function (field) {
         if (field.name !== "equipment_id") field.value = field.name.endsWith("_unit") ? field.defaultValue : "";
       });
       Array.prototype.forEach.call(form.querySelectorAll('input[name="review_parameter"]'), function (field) {
-        field.checked = (data.selected || []).indexOf(field.value) >= 0;
+        field.checked = (data.selected || []).indexOf(field.value) >= 0 || (overpressure && field.value === "壓力");
       });
       var noChem = form.elements.namedItem("no_process_chemical");
       if (noChem) {
@@ -592,6 +593,14 @@
   function refreshLimitEditor() {
     var form = byId("form-limit-review");
     if (!form || !limitEq) return;
+    var opt = limitEq.options[limitEq.selectedIndex];
+    var overpressure = !!(opt && opt.getAttribute("data-overpressure") === "1");
+    var hint = form.querySelector("[data-limit-overpressure-hint]");
+    if (hint) hint.hidden = !limitEq.value || !overpressure;
+    var pCheck = form.querySelector('input[name="review_parameter"][value="壓力"]');
+    if (pCheck && overpressure && limitEq.value && !pCheck.checked) {
+      pCheck.checked = true;
+    }
     var body = form.querySelector("[data-limit-device-body]");
     if (body) { body.hidden = !limitEq.value; body.disabled = !limitEq.value; }
     var chosen = form.querySelectorAll('input[name="review_parameter"]:checked').length;
@@ -603,7 +612,14 @@
   }
   var limitEditor = byId("form-limit-review");
   if (limitEditor) limitEditor.addEventListener("change", function (event) {
-    if (event.target.name === "review_parameter") refreshLimitEditor();
+    if (event.target.name === "review_parameter") {
+      var opt = limitEq && limitEq.options[limitEq.selectedIndex];
+      if (event.target.value === "壓力" && !event.target.checked && opt && opt.getAttribute("data-overpressure") === "1") {
+        event.target.checked = true;
+      }
+      refreshLimitEditor();
+      applyGates();
+    }
   });
   document.addEventListener("click", function (event) {
     var button = event.target.closest(".edit-limit-review");
@@ -1820,7 +1836,7 @@
       prow.setAttribute("data-json", JSON.stringify(row));
     } else if (kind === "equipment") {
       var erow = ensureRow(table, "equipment", function (cur) { return cur.equipment_id === row.equipment_id; });
-      fillCells(erow, [row.equipment_id, row.name, row.process_id, row.equipment_type, row.maint_dept_id]);
+      fillCells(erow, [row.equipment_id, row.name, row.process_id, row.equipment_type, row.maint_dept_id, legalFlag(row.has_overpressure) ? "是" : "否"]);
       erow.setAttribute("data-json", JSON.stringify(row));
     } else if (kind === "chemical") {
       var items = row.components && row.components.length ? row.components : [row];
@@ -2144,6 +2160,13 @@
             option.textContent = row.equipment_id + " " + row.name;
             option.setAttribute("data-material-rows", JSON.stringify(row.material_rows || []));
           });
+          if (limitEq) {
+            var limOpt = Array.from(limitEq.options).find(function (item) { return item.value === row.equipment_id; });
+            if (limOpt) {
+              limOpt.setAttribute("data-overpressure", legalFlag(row.has_overpressure) ? "1" : "0");
+              if (limitEq.value === row.equipment_id) limitEq.dispatchEvent(new Event("change"));
+            }
+          }
         }
         var head = headingBefore(form);
         if (head) head.dataset.catalogGen = String(loadCatalog().gen || 0);

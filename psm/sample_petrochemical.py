@@ -57,8 +57,9 @@ def seed_petrochemical_sample(conn: sqlite3.Connection, site_id: str) -> None:
          28, site_id))
     conn.execute("UPDATE department SET headcount=20 WHERE dept_id='D-OPS'")
     conn.execute("UPDATE department SET headcount=8 WHERE dept_id='D-MAINT'")
-    conn.execute("UPDATE process SET name=?,overview=? WHERE process_id='P-TANK'",
+    conn.execute("UPDATE process SET name=?,overview=?,has_overpressure=0 WHERE process_id='P-TANK'",
                  ("HF 催化劑循環供料", "HF 催化劑密閉供料並回收循環至烷基化反應器；尾氣進入鹼洗系統。"))
+    conn.execute("UPDATE process SET has_overpressure=0 WHERE site_id=?", (site_id,))
     conn.commit()
 
     for pid, name, overview, reaction, downstream in (
@@ -69,7 +70,7 @@ def seed_petrochemical_sample(conn: sqlite3.Connection, site_id: str) -> None:
         svc.save_process(conn, {
             "process_id": pid, "site_id": site_id, "name": name, "overview": overview,
             "operating_dept_id": "D-OPS", "mode": "continuous",
-            "has_chemical_reaction": reaction, "has_overpressure": True,
+            "has_chemical_reaction": reaction, "has_overpressure": False,
             "is_special": False, "is_loading": False, "is_downstream": downstream,
         })
     for code, name, pid in (
@@ -101,6 +102,7 @@ def seed_petrochemical_sample(conn: sqlite3.Connection, site_id: str) -> None:
             "power_kind": "泵浦" if eid == "P-301" else None,
             "material": material, "is_safety_critical": False,
             "is_regulated_machinery": eid == "R-301",
+            "has_overpressure": eid in ("R-301", "V-301", "C-301"),
         })
     for sds, name, cas in (
         ("SDS-IB-001", "異丁烷", "75-28-5"),
@@ -287,6 +289,12 @@ def _fill_operating_tables(conn: sqlite3.Connection, site_id: str) -> None:
         for cas, sds in chemicals:
             conn.execute("""INSERT OR IGNORE INTO equipment_content(equipment_id,cas,no_process_chemical,sds_id)
                 VALUES (?,?,0,?)""", (eid, cas, sds))
+    param_map = {
+        "T-101": ["壓力", "溫度"],
+        "R-301": ["壓力", "溫度"],
+        "V-301": ["壓力"],
+        "C-301": ["壓力", "溫度"],
+    }
     for eq in conn.execute("SELECT equipment_id FROM equipment WHERE site_id=?", (site_id,)):
         eid = eq["equipment_id"]
         has_content = bool(conn.execute(
@@ -295,34 +303,40 @@ def _fill_operating_tables(conn: sqlite3.Connection, site_id: str) -> None:
         if not has_content:
             conn.execute("""INSERT OR IGNORE INTO equipment_content(equipment_id,cas,no_process_chemical,sds_id)
                 VALUES (?,'',1,'')""", (eid,))
-        selected = ["壓力", "溫度"] if eid in ("T-101", "R-301") else []
+        selected = param_map.get(eid, [])
         conn.execute("""INSERT OR REPLACE INTO equipment_operating_review
             (equipment_id,selected_parameters,no_parameter_reason,batch_quantity,batch_unit,
              batch_na_reason,no_content_reason) VALUES (?,?,?,?,?,?,?)""",
             (eid, json.dumps(selected, ensure_ascii=False),
-             "" if selected else "本教學設備的數值界限未由核准設計文件提供，待逐台確認。",
+             "" if selected else "本教學設備非承壓／超壓保護對象且無數值界限。",
              None, "", "連續操作，不以單批量表示。",
              "控制、緊急停車或處理設備無直接操作化學品。" if not has_content else ""))
     # The values below are deliberately fictional and identified as such in every row.
-    for eid, pressure, temperature in (
-        ("T-101", (12, 1, 10, 2), (45, 0, 40, 5)),
-        ("R-301", (20, 2, 18, 3), (80, 0, 70, 5)),
-    ):
-        for parameter, unit, values in (("壓力", "bar(g)", pressure), ("溫度", "℃", temperature)):
-            conn.execute("DELETE FROM equipment_limit WHERE equipment_id=? AND parameter=?", (eid, parameter))
-            cursor = conn.execute("""INSERT INTO equipment_limit
-                (equipment_id,parameter,unit,design_high,design_low,safety_high,safety_low,note)
-                VALUES (?,?,?,?,?,?,?,?)""", (eid, parameter, unit, *map(str, values), SAMPLE_NOTE))
-            _row(conn, site_id, "4.4", {
-                "limit_id": str(cursor.lastrowid), "equipment_id": eid,
-                "parameter": parameter, "unit": unit,
-                "safety_high": str(values[2]), "safety_low": str(values[3]),
-                "high_consequence": "超限可能導致失去密閉或設備損傷；情境由 PHA 核對",
-                "high_correct": "依核准程序隔離進料、確認連鎖並通報值班主管",
-                "low_consequence": "低於界限可能影響控制穩定與分離效果",
-                "low_correct": "依核准程序調整進料與控制，必要時安全停車",
-                "high_na_reason": "", "low_na_reason": "",
-            })
+    # Order per tuple: (design_high, design_low, safety_high, safety_low)
+    limit_specs = (
+        ("T-101", "壓力", "bar(g)", (10, 2, 12, 1)),
+        ("T-101", "溫度", "℃", (40, 5, 45, 0)),
+        ("R-301", "壓力", "bar(g)", (18, 3, 20, 2)),
+        ("R-301", "溫度", "℃", (70, 5, 80, 0)),
+        ("V-301", "壓力", "bar(g)", (8, 2, 10, 1)),
+        ("C-301", "壓力", "bar(g)", (6, 1.5, 8, 0.5)),
+        ("C-301", "溫度", "℃", (120, 35, 135, 25)),
+    )
+    for eid, parameter, unit, values in limit_specs:
+        conn.execute("DELETE FROM equipment_limit WHERE equipment_id=? AND parameter=?", (eid, parameter))
+        cursor = conn.execute("""INSERT INTO equipment_limit
+            (equipment_id,parameter,unit,design_high,design_low,safety_high,safety_low,note)
+            VALUES (?,?,?,?,?,?,?,?)""", (eid, parameter, unit, *map(str, values), SAMPLE_NOTE))
+        _row(conn, site_id, "4.4", {
+            "limit_id": str(cursor.lastrowid), "equipment_id": eid,
+            "parameter": parameter, "unit": unit,
+            "safety_high": str(values[2]), "safety_low": str(values[3]),
+            "high_consequence": "超限可能導致超壓、失去密閉或設備損傷；情境由 PHA 核對",
+            "high_correct": "依核准程序隔離進料、確認釋壓與連鎖並通報值班主管",
+            "low_consequence": "低於界限可能影響控制穩定與分離效果",
+            "low_correct": "依核准程序調整進料與控制，必要時安全停車",
+            "high_na_reason": "", "low_na_reason": "",
+        })
 
 
 def _fill_management_tables(conn: sqlite3.Connection, site_id: str) -> None:

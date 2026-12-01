@@ -189,9 +189,11 @@ def render_report_v83(conn: sqlite3.Connection, site_id: str) -> str:
             add_table("表1.0-2 製程清單", ("編號", "名稱", "概述", "操作部門"),
                       "SELECT process_id,name,overview,operating_dept_id FROM process WHERE site_id=? ORDER BY process_id",
                       ("process_id", "name", "overview", "operating_dept_id"))
-            add_table("表1.0-3 設備清單", ("設備編號", "名稱", "類型", "製程編號"),
-                      "SELECT equipment_id,name,equipment_type,process_id FROM equipment WHERE site_id=? ORDER BY equipment_id",
-                      ("equipment_id", "name", "equipment_type", "process_id"))
+            add_table("表1.0-3 設備清單", ("設備編號", "名稱", "類型", "製程編號", "超壓保護"),
+                      """SELECT equipment_id,name,equipment_type,process_id,
+                                CASE WHEN COALESCE(has_overpressure,0)=1 THEN '是' ELSE '否' END AS has_overpressure_label
+                         FROM equipment WHERE site_id=? ORDER BY equipment_id""",
+                      ("equipment_id", "name", "equipment_type", "process_id", "has_overpressure_label"))
             add_table("表1.0-4 化學品清單", ("製程", "SDS", "CAS", "名稱", "製程功能", "危害說明"),
                       """SELECT c.process_id,c.sds_id,c.cas,c.name,c.role,c.h_codes FROM chemical c
                          JOIN process p ON p.process_id=c.process_id WHERE p.site_id=? ORDER BY c.process_id,c.cas""",

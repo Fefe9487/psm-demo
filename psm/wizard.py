@@ -311,18 +311,29 @@ def document_gaps(conn: sqlite3.Connection, site_id: str, n: int) -> list[str]:
 LIMIT_PARAMETERS = ("壓力", "溫度", "流量", "組成")
 
 
+def _finite_decimal(value: str) -> bool:
+    try:
+        return bool(value) and Decimal(value).is_finite()
+    except InvalidOperation:
+        return False
+
+
 def operating_review_gaps(conn: sqlite3.Connection, site_id: str) -> list[str]:
     """1.5 belongs to every equipment, including units with no applicable numeric limit."""
     gaps: list[str] = []
     for equipment in conn.execute(
-        "SELECT equipment_id,process_id FROM equipment WHERE site_id=? ORDER BY equipment_id", (site_id,)
+        "SELECT equipment_id,process_id,has_overpressure FROM equipment WHERE site_id=? ORDER BY equipment_id", (site_id,)
     ):
         eid, pid = equipment["equipment_id"], equipment["process_id"]
+        needs_overpressure = bool(equipment["has_overpressure"])
         review = conn.execute(
             "SELECT * FROM equipment_operating_review WHERE equipment_id=?", (eid,)
         ).fetchone()
         if not review:
-            gaps.append(f"1.5 設備 {eid} 尚未確認檢討參數、實際內容物與單次操作量")
+            if needs_overpressure:
+                gaps.append(f"1.5 設備 {eid} 已宣告超壓保護，須於表1.5-1 檢討壓力安全上下限、實際內容物與單次操作量")
+            else:
+                gaps.append(f"1.5 設備 {eid} 尚未確認檢討參數、實際內容物與單次操作量")
             continue
         try:
             selected = json.loads(review["selected_parameters"] or "[]")
@@ -335,6 +346,8 @@ def operating_review_gaps(conn: sqlite3.Connection, site_id: str) -> list[str]:
             gaps.append(f"1.5 設備 {eid} 未選安全界限參數，須說明不適用原因")
         if selected and str(review["no_parameter_reason"] or "").strip():
             gaps.append(f"1.5 設備 {eid} 已選參數，不可同時聲明全部不適用")
+        if needs_overpressure and "壓力" not in selected:
+            gaps.append(f"1.5 設備 {eid} 已宣告超壓保護，須於表1.5-1 勾選並填寫「壓力」安全上下限")
         limits = list(conn.execute(
             """SELECT * FROM equipment_limit WHERE equipment_id=?
                AND parameter IN ('壓力','溫度','流量','組成')""", (eid,)
@@ -356,18 +369,21 @@ def operating_review_gaps(conn: sqlite3.Connection, site_id: str) -> list[str]:
                 design = str(row[f"design_{side}"] or "").strip()
                 safety = str(row[f"safety_{side}"] or "").strip()
                 reason = str(row[f"{side}_na_reason"] or "").strip()
-                def finite(value: str) -> bool:
-                    try:
-                        return bool(value) and Decimal(value).is_finite()
-                    except InvalidOperation:
-                        return False
                 if design or safety:
-                    if not (finite(design) and finite(safety)) or reason:
+                    if not (_finite_decimal(design) and _finite_decimal(safety)) or reason:
                         gaps.append(f"1.5 設備 {eid}／{param} {label}須同時有操作值及安全值，且不可填不適用理由")
                     else:
                         numeric_sides += 1
                 elif not reason:
                     gaps.append(f"1.5 設備 {eid}／{param} {label}未填數值須說明不適用原因")
+            if needs_overpressure and param == "壓力":
+                p_high_ok = (
+                    _finite_decimal(str(row["design_high"] or "").strip())
+                    and _finite_decimal(str(row["safety_high"] or "").strip())
+                    and not str(row["high_na_reason"] or "").strip()
+                )
+                if not p_high_ok:
+                    gaps.append(f"1.5 設備 {eid} 已宣告超壓保護，壓力上限須填寫操作範圍與安全界限數值（不得標示不適用）")
             if numeric_sides == 0:
                 gaps.append(f"1.5 設備 {eid}／{param} 至少一個方向須有實際數值")
         qty = review["batch_quantity"]
@@ -1164,7 +1180,7 @@ def page_extra(conn: sqlite3.Connection, site_id: str, step: int) -> dict:
     ]
     limit_reviews = []
     limit_form_data = {}
-    for e in conn.execute("SELECT equipment_id,process_id,name FROM equipment WHERE site_id=? ORDER BY equipment_id", (site_id,)):
+    for e in conn.execute("SELECT equipment_id,process_id,name,has_overpressure FROM equipment WHERE site_id=? ORDER BY equipment_id", (site_id,)):
         eid = e["equipment_id"]
         review = conn.execute("SELECT * FROM equipment_operating_review WHERE equipment_id=?", (eid,)).fetchone()
         existing_limits = list(conn.execute("SELECT * FROM equipment_limit WHERE equipment_id=?", (eid,)))
@@ -1176,6 +1192,7 @@ def page_extra(conn: sqlite3.Connection, site_id: str, step: int) -> dict:
                 selected = []
         limit_reviews.append({
             "equipment_id": eid, "name": e["name"],
+            "has_overpressure": bool(e["has_overpressure"]),
             "selected": "、".join(selected) if isinstance(selected, list) else "資料待更正",
             "no_parameter_reason": review["no_parameter_reason"] if review else "",
             "batch": (f"{review['batch_quantity']:g} {review['batch_unit']}" if review and review["batch_quantity"] is not None
@@ -1185,6 +1202,7 @@ def page_extra(conn: sqlite3.Connection, site_id: str, step: int) -> dict:
             "reviewed": bool(review),
         })
         data = {
+            "has_overpressure": bool(e["has_overpressure"]),
             "selected": (selected if isinstance(selected, list) else []) if review else
                         [row["parameter"] for row in existing_limits if row["parameter"] in LIMIT_PARAMETERS],
             "batch_qty": review["batch_quantity"] if review and review["batch_quantity"] is not None else "",
@@ -1481,7 +1499,7 @@ def apply_step_defaults(conn: sqlite3.Connection, site_id: str, n: int) -> str:
                 "process_id": "P-TANK",
                 "name": "氣態 HF 供料",
                 "mode": "continuous",
-                "has_overpressure": True,
+                "has_overpressure": False,
                 "is_loading": False,
                 "is_downstream": False,
             },
@@ -1592,6 +1610,7 @@ def apply_step_defaults(conn: sqlite3.Connection, site_id: str, n: int) -> str:
                 "phase_class": "氣體",
                 "legal_cert_type": "危險性設備檢查合格證 DEMO-PV-001",
                 "is_regulated_machinery": True,
+                "has_overpressure": True,
             },
             {
                 "equipment_id": "P-101",
@@ -1659,6 +1678,7 @@ def apply_step_defaults(conn: sqlite3.Connection, site_id: str, n: int) -> str:
             row.setdefault("phase_class", "液體")
             row.setdefault("legal_cert_type", None)
             row.setdefault("is_regulated_machinery", False)
+            row.setdefault("has_overpressure", False)
             row.setdefault("material_category", guess_material_category(row.get("material")))
             row.update(
                 {

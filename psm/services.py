@@ -461,9 +461,9 @@ def save_equipment(conn: sqlite3.Connection, data: dict) -> None:
         """INSERT INTO equipment(
             equipment_id, site_id, process_id, maint_dept_id, name, alias,
             equipment_type, power_kind, phase_class, is_safety_critical,
-            is_regulated_machinery, is_high_pressure_gas, area_code, material,
-            material_category, legal_cert_type
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            is_regulated_machinery, is_high_pressure_gas, has_overpressure,
+            area_code, material, material_category, legal_cert_type
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(equipment_id) DO UPDATE SET
             process_id=excluded.process_id, maint_dept_id=excluded.maint_dept_id,
             name=excluded.name, alias=excluded.alias,
@@ -471,6 +471,7 @@ def save_equipment(conn: sqlite3.Connection, data: dict) -> None:
             phase_class=excluded.phase_class, is_safety_critical=excluded.is_safety_critical,
             is_regulated_machinery=excluded.is_regulated_machinery,
             is_high_pressure_gas=excluded.is_high_pressure_gas,
+            has_overpressure=excluded.has_overpressure,
             area_code=COALESCE(excluded.area_code, equipment.area_code),
             material=excluded.material,
             material_category=excluded.material_category,
@@ -489,6 +490,7 @@ def save_equipment(conn: sqlite3.Connection, data: dict) -> None:
             _b(data.get("is_safety_critical")),
             _b(data.get("is_regulated_machinery")),
             _b(data.get("is_high_pressure_gas")),
+            _b(data.get("has_overpressure")),
             area,
             material,
             category,
@@ -1232,7 +1234,8 @@ def equipment_list_joined(conn: sqlite3.Connection, site_id: str) -> list[dict]:
                   e.process_id, p.name AS process_name,
                   p.operating_dept_id, od.name AS operating_dept_name,
                   e.maint_dept_id, md.name AS maint_dept_name,
-                  e.area_code, e.is_safety_critical, e.is_regulated_machinery, e.is_high_pressure_gas,
+                  e.area_code, e.is_safety_critical, e.is_regulated_machinery,
+                  e.is_high_pressure_gas, e.has_overpressure,
                   e.alias, e.material, e.material_category, e.legal_cert_type
            FROM equipment e
            JOIN process p ON p.process_id = e.process_id

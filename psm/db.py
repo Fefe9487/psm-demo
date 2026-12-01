@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS process (
     operating_dept_id TEXT NOT NULL REFERENCES department(dept_id),
     mode TEXT NOT NULL CHECK (mode IN ('continuous', 'batch')),
     has_chemical_reaction INTEGER NOT NULL,
-    has_overpressure INTEGER NOT NULL,
+    has_overpressure INTEGER NOT NULL DEFAULT 0,
     is_special INTEGER NOT NULL,
     is_loading INTEGER NOT NULL DEFAULT 0,
     is_downstream INTEGER NOT NULL DEFAULT 0
@@ -111,6 +111,7 @@ CREATE TABLE IF NOT EXISTS equipment (
     is_safety_critical INTEGER NOT NULL,
     is_regulated_machinery INTEGER NOT NULL DEFAULT 0,
     is_high_pressure_gas INTEGER NOT NULL DEFAULT 0,
+    has_overpressure INTEGER NOT NULL DEFAULT 0,
     area_code TEXT REFERENCES area(area_code),
     material TEXT,
     material_category TEXT,
@@ -1260,6 +1261,7 @@ def migrate_schema(conn: sqlite3.Connection) -> None:
     if "equipment" in names:
         _add_col(conn, "equipment", "is_regulated_machinery", "INTEGER NOT NULL DEFAULT 0")
         _add_col(conn, "equipment", "is_high_pressure_gas", "INTEGER NOT NULL DEFAULT 0")
+        _add_col(conn, "equipment", "has_overpressure", "INTEGER NOT NULL DEFAULT 0")
         _add_col(conn, "equipment", "material_category", "TEXT")
     if "interlock" in names:
         _add_col(conn, "interlock", "process_id", "TEXT")

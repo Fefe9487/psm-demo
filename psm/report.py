@@ -80,7 +80,7 @@ def render_report_html(conn: sqlite3.Connection, site_id: str) -> str:
                   e.process_id, p.name AS process_name,
                   p.operating_dept_id, od.name AS operating_dept_name,
                   e.maint_dept_id, md.name AS maint_dept_name,
-                  e.area_code, e.is_safety_critical, e.is_regulated_machinery
+                  e.area_code, e.is_safety_critical, e.is_regulated_machinery, e.has_overpressure
            FROM equipment e
            JOIN process p ON p.process_id=e.process_id
            JOIN department od ON od.dept_id=p.operating_dept_id
@@ -185,25 +185,25 @@ def render_report_html(conn: sqlite3.Connection, site_id: str) -> str:
       {_table(['部門編號','名稱'], [[_e(d['dept_id']), _e(d['name'])] for d in depts])}
       <h3>製程</h3>
       {_table(
-        ['製程編號','名稱','操作權責部門','連續或批次','化學反應','過壓保護','裝卸單元','後段處理'],
+        ['製程編號','名稱','操作權責部門','連續或批次','化學反應','裝卸單元','後段處理'],
         [[
           _e(p['process_id']), _e(p['name']),
           f"{_e(p['operating_dept_id'])} {_e(p['operating_dept_name'])}",
           PROCESS_MODE_LABEL.get(p['mode'], p['mode']),
-          _yn(p['has_chemical_reaction']), _yn(p['has_overpressure']),
+          _yn(p['has_chemical_reaction']),
           _yn(p['is_loading']), _yn(p['is_downstream']),
         ] for p in processes]
       )}
       <h3>設備（JOIN 製程名、部門名；僅甲類範圍內設備／管線）</h3>
       {_table(
-        ['設備編號','名稱','類型','動力型式','操作分類','製程編號','製程名稱','操作權責','維護權責','區域','危險性機械或設備'],
+        ['設備編號','名稱','類型','動力型式','操作分類','製程編號','製程名稱','操作權責','維護權責','區域','超壓保護','危險性機械或設備'],
         [[
           _e(e['equipment_id']), _e(e['name']), _e(e['equipment_type']),
           _e(e['power_kind']), _e(e['phase_class']), _e(e['process_id']),
           _e(e['process_name']),
           f"{_e(e['operating_dept_id'])} {_e(e['operating_dept_name'])}",
           f"{_e(e['maint_dept_id'])} {_e(e['maint_dept_name'])}",
-          _e(e['area_code']), _yn(e['is_regulated_machinery']),
+          _e(e['area_code']), _yn(e['has_overpressure']), _yn(e['is_regulated_machinery']),
         ] for e in equipment]
       )}
       <h3>化學品（可列製造、處置、使用之危害物；規定數量僅對施行細則所列物質自動帶入）</h3>

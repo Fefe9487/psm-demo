@@ -8,6 +8,7 @@ import sqlite3
 
 from fastapi.testclient import TestClient
 
+from psm import db, wizard
 from psm.db import init_schema
 from psm.enums import WIZARD_SITE_ID
 from psm.web import app
@@ -209,3 +210,111 @@ def test_modal_triggers_present_across_wizard_chapters(tmp_path, monkeypatch):
 
     s14 = client.get("/wizard/14").text
     assert 'data-new-form="form-secret-upload"' in s14
+
+
+def test_overpressure_moved_to_equipment_and_enforced_in_15(tmp_path, monkeypatch):
+    client = _client(tmp_path, monkeypatch, "overpressure.sqlite")
+    client.post("/wizard/defaults", data={"step": "1"})
+
+    s1 = client.get("/wizard/1").text
+    proc_form = s1.split('id="form-process"', 1)[1].split("</form>", 1)[0]
+    eq_form = s1.split('id="form-equipment"', 1)[1].split("</form>", 1)[0]
+    assert 'name="has_overpressure"' not in proc_form
+    assert 'name="has_overpressure"' in eq_form
+    assert "<th>超壓保護</th>" in s1
+
+    created = client.post(
+        "/wizard/1/equipment",
+        data={
+            "equipment_id": "V-999",
+            "name": "高壓緩衝槽",
+            "process_id": "P-TANK",
+            "maint_dept_id": "D-MAINT",
+            "equipment_type": "壓力容器與儲槽",
+            "phase_class": "氣體",
+            "has_overpressure": "on",
+        },
+        headers={"X-PSM-Partial": "1"},
+    )
+    assert created.status_code == 200
+    assert created.json()["row"]["has_overpressure"] == 1
+
+    conn = db.connect(tmp_path / "overpressure.sqlite")
+    try:
+        gaps = wizard.operating_review_gaps(conn, WIZARD_SITE_ID)
+        assert any("V-999" in g and "超壓保護" in g for g in gaps)
+    finally:
+        conn.close()
+
+    no_pressure = client.post(
+        "/wizard/1/limit",
+        data={
+            "equipment_id": "V-999",
+            "no_parameter_reason": "嘗試全部略過",
+            "batch_na_reason": "連續操作",
+            "cas": "7664-39-3|P-TANK|SDS-HF-001",
+        },
+        follow_redirects=False,
+    )
+    assert "err=" in no_pressure.headers["location"]
+
+    no_upper = client.post(
+        "/wizard/1/limit",
+        data={
+            "equipment_id": "V-999",
+            "review_parameter": "壓力",
+            "p_unit": "bar(g)",
+            "p_high_na_reason": "無上限",
+            "p_design_low": "1",
+            "p_safety_low": "0.5",
+            "batch_na_reason": "連續操作",
+            "cas": "7664-39-3|P-TANK|SDS-HF-001",
+        },
+        follow_redirects=False,
+    )
+    assert "err=" in no_upper.headers["location"]
+
+    valid = client.post(
+        "/wizard/1/limit",
+        data={
+            "equipment_id": "V-999",
+            "review_parameter": "壓力",
+            "p_unit": "bar(g)",
+            "p_design_high": "10",
+            "p_safety_high": "12",
+            "p_low_na_reason": "大氣壓力為下限",
+            "batch_na_reason": "連續操作",
+            "cas": "7664-39-3|P-TANK|SDS-HF-001",
+        },
+        follow_redirects=False,
+    )
+    assert "err=" not in valid.headers["location"]
+
+    conn = db.connect(tmp_path / "overpressure.sqlite")
+    try:
+        gaps_after = wizard.operating_review_gaps(conn, WIZARD_SITE_ID)
+        assert not any("V-999" in g for g in gaps_after)
+    finally:
+        conn.close()
+
+
+def test_demo_databases_redesigned_without_overpressure_or_type_gaps():
+    root = pathlib.Path(__file__).resolve().parents[1]
+    checks = (
+        (root / "data/demo_cases/petrochemical-complete.sqlite", WIZARD_SITE_ID, ["C-301", "R-301", "T-101", "V-301"], True),
+        (root / "data/demo_cases/hf-incident.sqlite", WIZARD_SITE_ID, ["T-101"], False),
+        (root / "data/demo_cases/zero-accident-contractors.sqlite", WIZARD_SITE_ID, ["T-101"], False),
+        (root / "data/psm_demo_hf.sqlite", "DEMO-SITE", ["T-101"], False),
+    )
+    for db_file, sid, expected_op, require_complete_15 in checks:
+        conn = db.connect(db_file)
+        try:
+            assert not conn.execute("PRAGMA foreign_key_check").fetchall(), db_file.name
+            assert conn.execute("SELECT COUNT(*) FROM process WHERE has_overpressure=1").fetchone()[0] == 0
+            actual_op = [r[0] for r in conn.execute("SELECT equipment_id FROM equipment WHERE has_overpressure=1 ORDER BY equipment_id")]
+            assert actual_op == expected_op, db_file.name
+            if require_complete_15:
+                assert wizard.operating_review_gaps(conn, sid) == []
+                assert wizard.legal_certificate_gaps(conn, sid) == []
+        finally:
+            conn.close()
