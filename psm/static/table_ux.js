@@ -153,6 +153,7 @@
     }
     closeBtn.addEventListener("click", function () { PsmModal.close(form); });
     backdrop.addEventListener("click", function (ev) { if (ev.target === backdrop) PsmModal.close(form); });
+    placeholder._lwForm = form;
     form._lwPlaceholder = placeholder;
     form._lwSubRef = subRef;
     form._lwBackdrop = backdrop;
@@ -177,7 +178,10 @@
     },
     open: function (form, title) {
       if (!form || !form._lwBackdrop) return;
-      if (form.id !== "form-16-legacy" && form.hasAttribute("data-panel") && form.hidden) {
+      var hostPanel = form.hasAttribute("data-panel")
+        ? form
+        : (form._lwPlaceholder && form._lwPlaceholder.closest("[data-panel]"));
+      if (form.id !== "form-16-legacy" && hostPanel && hostPanel.hidden) {
         PsmModal.toast("目前已勾選不適用／無案件聲明，若要填寫請先取消上方勾選", true);
         return;
       }
@@ -193,6 +197,7 @@
       }
       form._lwBackdrop.classList.add("is-open");
       document.body.classList.add("lw-modal-open");
+      if (window.PsmApplyGates) window.PsmApplyGates();
       if (form._lwBodyEl) form._lwBodyEl.scrollTop = 0;
       var firstField = form.querySelector('input:not([type="hidden"]):not([readonly]):not([disabled]), select:not([disabled]), textarea:not([disabled])');
       if (firstField) setTimeout(function () { try { firstField.focus({ preventScroll: true }); } catch (e) {} }, 20);
@@ -274,9 +279,11 @@
   async function save(form, submitter) {
     if (!form.reportValidity()) return null;
     clearErrors(form);
-    if (!isEditing(form)) resetIdentity(form);
+    var formAction = form.getAttribute("action") || "";
+    var isDeleteAction = formAction.indexOf("/delete") >= 0 || formAction.indexOf("/unlink") >= 0;
+    if (!isDeleteAction && !isEditing(form)) resetIdentity(form);
     var body = new FormData(form);
-    if (!isEditing(form)) {
+    if (!isDeleteAction && !isEditing(form)) {
       identityNames.forEach(function (name) {
         form.querySelectorAll('input[type="hidden"][name="' + name + '"]').forEach(function () {
           body.set(name, "");
@@ -500,6 +507,11 @@
     var form = ev.target;
     if ((form.getAttribute("method") || "get").toLowerCase() !== "post" || (!main.contains(form) && form.dataset.psmForm !== "1")) return;
     if (form.id === "flow-save") return;
+    var action = form.getAttribute("action") || "";
+    if (form.classList.contains("inline") || form.closest("table") || action.indexOf("/delete") >= 0 || action.indexOf("/unlink") >= 0) {
+      leaving = true;
+      return;
+    }
     ev.preventDefault();
     if (saving) return;
     saving = true;

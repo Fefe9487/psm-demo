@@ -104,12 +104,24 @@
     return String(ctrl.value || "");
   }
   function panelFields(panel) {
-    return Array.prototype.filter.call(
+    var list = Array.prototype.filter.call(
       panel.querySelectorAll("input, select, textarea, button"),
       function (el) {
         return el.closest("[data-panel]") === panel;
       }
     );
+    panel.querySelectorAll(".lw-modal-placeholder").forEach(function (ph) {
+      if (ph.closest("[data-panel]") !== panel) return;
+      var modalId = ph.getAttribute("data-modal-for");
+      var form = ph._lwForm || (modalId && document.getElementById(modalId));
+      if (!form) return;
+      form.querySelectorAll("input, select, textarea, button").forEach(function (el) {
+        if (el.closest("[data-panel]")) return;
+        if (el.classList.contains("lw-modal-cancel-btn") || el.classList.contains("lw-modal-close")) return;
+        list.push(el);
+      });
+    });
+    return list;
   }
   function applyGates() {
     document.querySelectorAll("[data-panel]").forEach(function (panel) {
@@ -136,6 +148,7 @@
       });
     });
   }
+  window.PsmApplyGates = applyGates;
   document.addEventListener("change", function (ev) {
     if (ev.target && ev.target.hasAttribute && ev.target.hasAttribute("data-gate")) applyGates();
   });

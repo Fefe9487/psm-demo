@@ -318,3 +318,73 @@ def test_demo_databases_redesigned_without_overpressure_or_type_gaps():
                 assert wizard.legal_certificate_gaps(conn, sid) == []
         finally:
             conn.close()
+
+
+def test_portaled_modal_gates_sync_across_wizard_and_table_ux():
+    root = pathlib.Path(__file__).resolve().parents[1]
+    wiz_js = (root / "psm/static/wizard.js").read_text(encoding="utf-8")
+    ux_js = (root / "psm/static/table_ux.js").read_text(encoding="utf-8")
+    assert ".lw-modal-placeholder" in wiz_js
+    assert "window.PsmApplyGates = applyGates" in wiz_js
+    assert "placeholder._lwForm = form" in ux_js
+    assert "window.PsmApplyGates()" in ux_js
+
+
+def test_section_18_row_without_cas_renders_without_500(tmp_path, monkeypatch):
+    client = _client(tmp_path, monkeypatch, "s18_nocas.sqlite")
+    client.post("/wizard/defaults", data={"step": "1"})
+    client.post("/wizard/flags", data={"step": "1", "no_explosion": "0"})
+    res = client.post(
+        "/wizard/row",
+        data={
+            "step": "1",
+            "section": "1.8",
+            "area_code": "AREA-A",
+            "floor": "1F",
+            "comp": "HF",
+        },
+        follow_redirects=False,
+    )
+    assert res.status_code == 303
+    page = client.get("/wizard/1")
+    assert page.status_code == 200
+    assert "AREA-A" in page.text
+    assert "1F" in page.text
+
+
+def test_delete_forms_keep_row_id_and_18_requires_area_code(tmp_path, monkeypatch):
+    root = pathlib.Path(__file__).resolve().parents[1]
+    ux_js = (root / "psm/static/table_ux.js").read_text(encoding="utf-8")
+    assert 'action.indexOf("/delete") >= 0 || action.indexOf("/unlink") >= 0' in ux_js
+
+    client = _client(tmp_path, monkeypatch, "delete_18.sqlite")
+    client.post("/wizard/defaults", data={"step": "1"})
+    client.post("/wizard/flags", data={"step": "1", "no_explosion": "0"})
+
+    blank_reject = client.post(
+        "/wizard/row",
+        data={"step": "1", "section": "1.8", "process_id": ""},
+        follow_redirects=False,
+    )
+    assert "err=" in blank_reject.headers["location"]
+
+    conn = db.connect(tmp_path / "delete_18.sqlite")
+    try:
+        from psm import filing as fil
+        row_id = fil.add_row(conn, WIZARD_SITE_ID, "1.8", {"process_id": ""})
+    finally:
+        conn.close()
+
+    deleted = client.post(
+        "/wizard/row/delete",
+        data={"step": "1", "row_id": str(row_id)},
+        follow_redirects=False,
+    )
+    assert deleted.status_code == 303
+    assert "err=" not in deleted.headers["location"]
+
+    conn = db.connect(tmp_path / "delete_18.sqlite")
+    try:
+        assert not conn.execute("SELECT 1 FROM filing_row WHERE row_id=?", (row_id,)).fetchone()
+    finally:
+        conn.close()

@@ -1935,6 +1935,8 @@ def register_wizard(app, *, get_conn, render, redirect_ok, redirect_err):
                     payload[k] = "1" if any(v in ("on", "1", "true", "True", "是") for v in vals) else "0"
                 else:
                     payload[k] = vals[0] if len(vals) == 1 else ",".join(vals)
+            if section == "1.8" and not str(payload.get("area_code") or "").strip():
+                return redirect_err("/wizard/1", "表1.8-1 須選擇區域名稱")
             if section == "1.11":
                 eid = str(payload.get("equipment_id") or "").strip()
                 if not any(e["equipment_id"] == eid for e in fil.legal_equipment(conn, WIZARD_SITE_ID)):

@@ -387,7 +387,7 @@
   <table class="data">
     <tr><th>中文</th><th>英文</th><th>CAS</th><th>濃度 wt%</th><th>法定門檻（kg）</th><th>操作相態／水溶液別</th><th>計量判定</th><th>氣味</th><th>蒸氣壓（mmHg）</th><th>沸點（℃）</th><th>閃火點（℃）</th><th>爆炸界限（vol%）</th><th>TWA／STEL／CEILING（註明單位）</th><th>物理性</th><th>健康</th><th>不相容</th><th>安定性</th><th></th></tr>
     {% for r in rows.get('1.2', []) %}
-    <tr data-fill-form="form-12" data-json="{{ dict(r, cas=r.cas ~ '|' ~ r.process_id) | tojson | forceescape }}">
+    <tr data-fill-form="form-12" data-json="{{ dict(r, cas=(r.get('cas', '') ~ '|' ~ r.get('process_id', '')) if r.get('cas') and r.get('process_id') else r.get('cas', '')) | tojson | forceescape }}">
       <td>{{ r.name }}</td><td>{{ r.name_en }}</td><td>{{ r.cas }}</td><td>{{ r.conc }}</td><td>{{ r.ctrl_qty }}</td>
       <td>{{ r.phase_state }}／{{ r.aqueous_label }}</td><td>{{ r.annex_note }}</td><td>{{ r.odor }}</td><td>{{ r.vp }}</td><td>{{ r.bp }}</td><td>{{ r.fp }}</td><td>{{ r.expl }}</td><td>{{ r.twa }}</td>
       <td>{{ r.physical }}</td><td>{{ r.health }}</td>
@@ -712,7 +712,7 @@
     <tr><th>區域編號</th><th>區域名稱</th><th>樓層</th><th>指標化學品</th><th>成分</th><th>閃火點</th><th>沸點</th><th>相對密度</th><th>爆炸界限</th><th>自燃溫度</th><th>通風型式</th><th>等級</th><th>可用度</th><th>洩漏</th><th>危險區域</th><th>設備選用</th><th></th></tr>
     {% for r in rows.get('1.8', []) %}
     {% set matched_area = (areas | selectattr('area_code', 'equalto', r.area_code) | list | first) %}
-    <tr data-fill-form="form-18" data-json="{{ dict(r, cas=(r.cas ~ '|' ~ r.process_id) if r.cas and r.process_id else r.cas) | tojson | forceescape }}">
+    <tr data-fill-form="form-18" data-json="{{ dict(r, cas=(r.get('cas', '') ~ '|' ~ r.get('process_id', '')) if r.get('cas') and r.get('process_id') else r.get('cas', '')) | tojson | forceescape }}">
       <td>{{ r.area_code }}</td><td>{{ matched_area.name if matched_area else '' }}</td><td>{{ r.floor }}</td><td>{{ r.cas }}</td><td>{{ r.comp }}</td>
       <td>{{ r.fp }}</td><td>{{ r.bp }}</td><td>{{ r.sg }}</td><td>{{ r.expl }}</td><td>{{ r.ait }}</td>
       <td>{{ r.vent_type }}</td><td>{{ r.vent_level }}</td><td>{{ r.vent_avail }}</td>
@@ -770,7 +770,7 @@
   <table class="data">
     <tr><th>裝置編號</th><th>類型</th><th>計算書</th><th>規格文件</th><th>P&amp;ID</th><th>位置</th><th>釋放物</th><th>流相</th><th>設定壓力</th><th>設計排放量</th><th>出入口</th><th>過壓情境</th><th>設計依據</th><th></th></tr>
     {% for r in rows.get('1.9', []) %}
-    <tr data-fill-form="form-19" data-json="{{ dict(r, cas=(r.cas ~ '|' ~ r.process_id) if r.cas else '') | tojson | forceescape }}">
+    <tr data-fill-form="form-19" data-json="{{ dict(r, cas=(r.get('cas', '') ~ '|' ~ r.get('process_id', '')) if r.get('cas') and r.get('process_id') else r.get('cas', '')) | tojson | forceescape }}">
       <td>{{ r.equipment_id }}</td><td>{{ r.device_type }}</td><td>{{ r.calc_no }}</td><td>{{ r.spec_no }}</td>
       <td>{{ r.pid_no }}</td><td>{{ r.area_code }}</td><td>{{ r.cas }}</td><td>{{ r.phase }}</td>
       <td>{{ r.set_p }}</td><td>{{ r.capacity }}</td><td>{{ r.nozzle }}</td><td>{{ r.scenario }}</td><td>{{ r.basis }}</td>
