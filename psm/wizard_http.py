@@ -1927,7 +1927,7 @@ def register_wizard(app, *, get_conn, render, redirect_ok, redirect_err):
                 editing_payload = {}
             payload = {}
             for k in form.keys():
-                if k in ("step", "section", "row_id", "drill_file"):
+                if k in ("step", "section", "row_id", "drill_file", "formula_item", "heat_item"):
                     continue
                 vals = form.getlist(k) if hasattr(form, "getlist") else [form.get(k)]
                 vals = [str(v) for v in vals if v not in (None, "")]
@@ -2208,8 +2208,41 @@ def register_wizard(app, *, get_conn, render, redirect_ok, redirect_err):
                 })
                 return redirect_ok("/wizard/11", "事故已登錄，可在第六章引用")
             if section == "1.4":
-                if (payload.get("formula") or "").strip() and not (payload.get("heat") or "").strip():
-                    return redirect_err("/wizard/1", "有化學反應式須填反應熱")
+                raw_formulas = form.getlist("formula_item") if hasattr(form, "getlist") else []
+                raw_heats = form.getlist("heat_item") if hasattr(form, "getlist") else []
+                if raw_formulas or raw_heats:
+                    pairs = []
+                    for idx in range(max(len(raw_formulas), len(raw_heats))):
+                        f_val = str(raw_formulas[idx] if idx < len(raw_formulas) else "").strip()
+                        h_val = str(raw_heats[idx] if idx < len(raw_heats) else "").strip()
+                        if not f_val and not h_val:
+                            continue
+                        if f_val and not h_val:
+                            return redirect_err(
+                                "/wizard/1",
+                                f"第 {len(pairs) + 1} 條化學反應式尚未填寫反應熱，有化學反應式須填反應熱",
+                            )
+                        pairs.append({"formula": f_val, "heat": h_val})
+                    payload["formula"] = "\n".join(p["formula"] for p in pairs)
+                    payload["heat"] = "\n".join(p["heat"] for p in pairs)
+                    payload["formula_items"] = pairs
+                else:
+                    formula_text = str(payload.get("formula") or "").strip()
+                    heat_text = str(payload.get("heat") or "").strip()
+                    if formula_text and not heat_text:
+                        return redirect_err("/wizard/1", "有化學反應式須填反應熱")
+                    f_lines = [ln.strip() for ln in formula_text.splitlines() if ln.strip()]
+                    h_lines = [ln.strip() for ln in heat_text.splitlines()]
+                    if len(f_lines) > 1:
+                        if any(i >= len(h_lines) or not h_lines[i] for i in range(len(f_lines))):
+                            return redirect_err("/wizard/1", "有化學反應式須填反應熱")
+                        payload["formula_items"] = [
+                            {"formula": f_lines[i], "heat": h_lines[i]} for i in range(len(f_lines))
+                        ]
+                    elif f_lines:
+                        payload["formula_items"] = [{"formula": formula_text, "heat": heat_text}]
+                    else:
+                        payload["formula_items"] = []
                 kind_list = [part.strip() for part in str(payload.get("kinds") or "").split(",") if part.strip()]
                 kind_other = str(payload.get("kind_other") or "").strip()
                 if "其他" in kind_list and not kind_other:

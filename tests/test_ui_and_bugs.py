@@ -5,6 +5,7 @@ from __future__ import annotations
 import pathlib
 import re
 import sqlite3
+import urllib.parse
 
 from fastapi.testclient import TestClient
 
@@ -388,3 +389,85 @@ def test_delete_forms_keep_row_id_and_18_requires_area_code(tmp_path, monkeypatc
         assert not conn.execute("SELECT 1 FROM filing_row WHERE row_id=?", (row_id,)).fetchone()
     finally:
         conn.close()
+
+
+def test_section_14_multiple_formulas_save_render_edit_and_validate(tmp_path, monkeypatch):
+    client = _client(tmp_path, monkeypatch, "rxn_multi.sqlite")
+    client.post("/wizard/defaults", data={"step": "1"})
+
+    # Reject when a second formula is missing its reaction heat
+    bad = client.post(
+        "/wizard/row",
+        data={
+            "step": "1",
+            "section": "1.4",
+            "process_id": "P-301",
+            "kinds": "烷基化",
+            "formula_item": ["C4H10 + C4H8 -> C8H18", "HF + H2O -> H3O+ + F-"],
+            "heat_item": ["放熱，-98 kJ/mol", ""],
+        },
+        follow_redirects=False,
+    )
+    assert bad.status_code == 303
+    assert "須填反應熱" in urllib.parse.unquote(bad.headers["location"])
+
+    # Create a row with two chemical formulas & reaction heats
+    ok = client.post(
+        "/wizard/row",
+        data={
+            "step": "1",
+            "section": "1.4",
+            "process_id": "P-301",
+            "kinds": "烷基化",
+            "formula_item": ["C4H10 + C4H8 -> C8H18", "HF + NaOH -> NaF + H2O"],
+            "heat_item": ["放熱，-98 kJ/mol", "中和放熱，-57 kJ/mol"],
+        },
+        follow_redirects=False,
+    )
+    assert ok.status_code == 303
+    assert "err=" not in ok.headers["location"]
+
+    page = client.get("/wizard/1")
+    assert page.status_code == 200
+    assert 'id="rxn-add-formula"' in page.text
+    assert 'data-modal-size="wide"' in page.text
+    assert '<div class="rxn-line"><span class="rxn-idx">1.</span> C4H10 + C4H8 -&gt; C8H18</div>' in page.text
+    assert '<div class="rxn-line"><span class="rxn-idx">2.</span> HF + NaOH -&gt; NaF + H2O</div>' in page.text
+    assert '<div class="rxn-line"><span class="rxn-idx">2.</span> 中和放熱，-57 kJ/mol</div>' in page.text
+
+    report = client.get("/report")
+    assert report.status_code == 200
+    assert "C4H10 + C4H8 -&gt; C8H18<br>HF + NaOH -&gt; NaF + H2O" in report.text
+    assert "formula_items" not in report.text
+
+    conn = db.connect(tmp_path / "rxn_multi.sqlite")
+    try:
+        from psm import filing as fil
+        rows = fil.list_rows(conn, WIZARD_SITE_ID, "1.4")
+        assert len(rows) == 2
+        row_id = rows[-1]["row_id"]
+        assert len(rows[-1]["formula_items"]) == 2
+    finally:
+        conn.close()
+
+    # Edit existing row to three formulas
+    edited = client.post(
+        "/wizard/row",
+        data={
+            "step": "1",
+            "section": "1.4",
+            "row_id": str(row_id),
+            "process_id": "P-301",
+            "kinds": "烷基化",
+            "formula_item": ["Eq 1", "Eq 2", "Eq 3"],
+            "heat_item": ["Heat 1", "Heat 2", "Heat 3"],
+        },
+        follow_redirects=False,
+    )
+    assert edited.status_code == 303
+    assert "err=" not in edited.headers["location"]
+
+    page2 = client.get("/wizard/1")
+    assert '<span class="rxn-idx">3.</span> Eq 3</div>' in page2.text
+    assert '<span class="rxn-idx">3.</span> Heat 3</div>' in page2.text
+

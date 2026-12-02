@@ -574,11 +574,26 @@
   <table class="data">
     <tr><th>製程</th><th>反應種類</th><th>化學反應式</th><th>反應熱</th><th></th></tr>
     {% for r in rows.get('1.4', []) %}
-    <tr data-fill-form="form-14" data-json="{{ r | tojson | forceescape }}"><td>{{ r.process_id }}</td><td>{{ r.kinds or r.kind }}{% if r.kind_other %}（{{ r.kind_other }}）{% endif %}</td><td>{{ r.formula }}</td><td>{{ r.heat }}</td>
+    <tr data-fill-form="form-14" data-json="{{ r | tojson | forceescape }}"><td>{{ r.process_id }}</td><td>{{ r.kinds or r.kind }}{% if r.kind_other %}（{{ r.kind_other }}）{% endif %}</td><td>
+      {% set f_items = r.formula_items if r.formula_items is defined and r.formula_items else [] %}
+      {% if f_items %}
+        <div class="rxn-lines">{% for item in f_items %}<div class="rxn-line">{% if f_items | length > 1 %}<span class="rxn-idx">{{ loop.index }}.</span> {% endif %}{{ item.formula }}</div>{% endfor %}</div>
+      {% elif r.formula %}
+        {% set f_lines = r.formula.splitlines() %}
+        <div class="rxn-lines">{% for ln in f_lines %}<div class="rxn-line">{% if f_lines | length > 1 %}<span class="rxn-idx">{{ loop.index }}.</span> {% endif %}{{ ln }}</div>{% endfor %}</div>
+      {% endif %}
+    </td><td>
+      {% if f_items %}
+        <div class="rxn-lines">{% for item in f_items %}<div class="rxn-line">{% if f_items | length > 1 %}<span class="rxn-idx">{{ loop.index }}.</span> {% endif %}{{ item.heat }}</div>{% endfor %}</div>
+      {% elif r.heat %}
+        {% set h_lines = r.heat.splitlines() %}
+        <div class="rxn-lines">{% for ln in h_lines %}<div class="rxn-line">{% if h_lines | length > 1 %}<span class="rxn-idx">{{ loop.index }}.</span> {% endif %}{{ ln }}</div>{% endfor %}</div>
+      {% endif %}
+    </td>
       <td><button class="editish" type="button" data-fill-row>修改</button> <form class="inline" method="post" action="/wizard/row/delete"><input type="hidden" name="step" value="1"><input type="hidden" name="row_id" value="{{ r.row_id }}"><button class="linkish" type="submit">刪</button></form></td></tr>
     {% endfor %}
   </table>
-  <form class="grid card" method="post" action="/wizard/row" id="form-14" data-add-label="新增 1.4 列" data-edit-label="更新 1.4 列" data-panel="rxn-on" data-show="0" hidden>
+  <form class="grid card" method="post" action="/wizard/row" id="form-14" data-add-label="新增 1.4 列" data-edit-label="更新 1.4 列" data-modal-size="wide">
     <input type="hidden" name="step" value="1"><input type="hidden" name="section" value="1.4">
     <label>所屬製程
       <select name="process_id">{% for p in processes %}<option value="{{ p.process_id }}">{{ p.process_id }} {{ p.name }}</option>{% endfor %}</select>
@@ -587,8 +602,26 @@
     <label>反應種類（可複選）
       <select name="kinds" multiple>{% for t in reaction_types %}<option>{{ t }}</option>{% endfor %}</select>
     </label>
-    <label>化學反應式 <input name="formula" data-gate="rxn-heat"></label>
-    <label data-panel="rxn-heat" data-show="*" hidden>反應熱 <input name="heat" placeholder="例如：放熱，−98 kJ/mol"></label>
+    <div class="rxn-formula-editor span-all" id="rxn-formula-editor">
+      <div class="rxn-formula-head">
+        <strong>化學反應式與對應反應熱（可新增多條）</strong>
+        <span class="muted">每條化學反應式獨立成列，方便對應各自的反應熱；有填寫反應式者須同時填寫反應熱。</span>
+      </div>
+      <input type="hidden" name="formula" id="rxn-formula-hidden">
+      <input type="hidden" name="heat" id="rxn-heat-hidden">
+      <div id="rxn-formula-rows" class="rxn-formula-rows"></div>
+      <div class="rxn-formula-actions">
+        <button type="button" class="secondary" id="rxn-add-formula">＋ 新增一條化學反應式</button>
+      </div>
+      <template id="rxn-formula-row-tpl">
+        <div class="rxn-formula-row">
+          <span class="rxn-formula-idx">#1</span>
+          <label class="rxn-field"><span>化學反應式</span><input type="text" name="formula_item" placeholder="例如：C₄H₁₀ + C₄H₈ → C₈H₁₈" data-error-terms="化學反應式"></label>
+          <label class="rxn-field"><span>反應熱</span><input type="text" name="heat_item" placeholder="有反應式必填，例如：放熱，−98 kJ/mol" data-error-terms="反應熱|化學反應式"></label>
+          <button type="button" class="linkish rxn-remove-row" aria-label="移除此條反應式">移除</button>
+        </div>
+      </template>
+    </div>
     <button type="submit">新增反應式</button>
   </form>
   </div>

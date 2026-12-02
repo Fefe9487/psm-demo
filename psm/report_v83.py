@@ -91,7 +91,7 @@ def _filled_rows(rows: list[dict]) -> str:
     for index, row in enumerate(rows, 1):
         cells = []
         for key, value in row.items():
-            if key == "row_id" or value is None or value == "" or value == []:
+            if key in ("row_id", "formula_items") or value is None or value == "" or value == []:
                 continue
             if key == "drill_record_path":
                 value = "已上傳" if has_uploaded_file(str(value)) else "檔案遺失"
@@ -102,7 +102,7 @@ def _filled_rows(rows: list[dict]) -> str:
                 )
             else:
                 shown = "、".join(map(str, value)) if isinstance(value, list) else str(value)
-            cells.append(f"<dt>{_e(FIELD_NAMES.get(key, key.replace('_', ' ')))}</dt><dd>{_e(shown)}</dd>")
+            cells.append(f"<dt>{_e(FIELD_NAMES.get(key, key.replace('_', ' ')))}</dt><dd>{_e(shown).replace(chr(10), '<br>')}</dd>")
         out.append(f"<div class='record'><strong>第 {index} 筆</strong><dl>{''.join(cells)}</dl></div>")
     return "".join(out)
 

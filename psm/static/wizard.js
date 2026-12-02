@@ -962,6 +962,7 @@
     if (form.id === "form-14") {
       var reactionKinds = namedControl(form, "kinds");
       if (reactionKinds && reactionKinds._refreshPick) reactionKinds._refreshPick();
+      if (form._hydrateRxnRows) form._hydrateRxnRows(values);
     }
     if ((form.getAttribute("action") || "").indexOf("/wizard/row") >= 0 && values.row_id != null) {
       var rowId = form.querySelector('input[name="row_id"]');
@@ -1084,6 +1085,7 @@
           rowButton.removeAttribute("aria-pressed");
         });
         form.querySelectorAll("[data-hazard-picker]").forEach(function (widget) { refreshHazardPicker(widget, true); });
+        if (form.id === "form-14" && form._resetRxnRows) form._resetRxnRows();
         applyGates();
       });
     }
@@ -2318,6 +2320,122 @@
       }
       applyGates();
     });
+  }
+
+  var form14 = byId("form-14");
+  var rxnRowsBox = byId("rxn-formula-rows");
+  var rxnRowTpl = byId("rxn-formula-row-tpl");
+  var rxnAddBtn = byId("rxn-add-formula");
+  var rxnFormulaHidden = byId("rxn-formula-hidden");
+  var rxnHeatHidden = byId("rxn-heat-hidden");
+  if (form14 && rxnRowsBox && rxnRowTpl) {
+    function syncRxnFormulaHidden() {
+      var rows = Array.prototype.slice.call(rxnRowsBox.querySelectorAll(".rxn-formula-row"));
+      var formulas = [];
+      var heats = [];
+      rows.forEach(function (rowEl, idx) {
+        var idxEl = rowEl.querySelector(".rxn-formula-idx");
+        if (idxEl) idxEl.textContent = "#" + (idx + 1);
+        var rmBtn = rowEl.querySelector(".rxn-remove-row");
+        if (rmBtn) {
+          rmBtn.textContent = rows.length > 1 ? "移除" : "清空";
+          rmBtn.setAttribute("aria-label", rows.length > 1 ? ("移除第 " + (idx + 1) + " 條反應式") : "清空此條反應式");
+        }
+        var fInput = rowEl.querySelector('input[name="formula_item"]');
+        var hInput = rowEl.querySelector('input[name="heat_item"]');
+        var fVal = fInput ? fInput.value.trim() : "";
+        var hVal = hInput ? hInput.value.trim() : "";
+        if (fVal || hVal) {
+          formulas.push(fVal);
+          heats.push(hVal);
+        }
+      });
+      if (rxnFormulaHidden) rxnFormulaHidden.value = formulas.join("\n");
+      if (rxnHeatHidden) rxnHeatHidden.value = heats.join("\n");
+    }
+
+    function addRxnFormulaRow(formulaVal, heatVal, focusNew) {
+      var frag = rxnRowTpl.content.cloneNode(true);
+      var rowEl = frag.querySelector(".rxn-formula-row");
+      var fInput = rowEl && rowEl.querySelector('input[name="formula_item"]');
+      var hInput = rowEl && rowEl.querySelector('input[name="heat_item"]');
+      var rmBtn = rowEl && rowEl.querySelector(".rxn-remove-row");
+      if (fInput) {
+        fInput.value = formulaVal || "";
+        fInput.addEventListener("input", syncRxnFormulaHidden);
+      }
+      if (hInput) {
+        hInput.value = heatVal || "";
+        hInput.addEventListener("input", syncRxnFormulaHidden);
+      }
+      if (rmBtn) {
+        rmBtn.addEventListener("click", function () {
+          var count = rxnRowsBox.querySelectorAll(".rxn-formula-row").length;
+          if (count > 1) {
+            rowEl.remove();
+          } else {
+            if (fInput) fInput.value = "";
+            if (hInput) hInput.value = "";
+          }
+          syncRxnFormulaHidden();
+        });
+      }
+      rxnRowsBox.appendChild(frag);
+      syncRxnFormulaHidden();
+      if (focusNew && fInput) fInput.focus();
+    }
+
+    function hydrateRxnFormulaRows(data) {
+      rxnRowsBox.innerHTML = "";
+      var pairs = [];
+      if (data && Array.isArray(data.formula_items) && data.formula_items.length) {
+        data.formula_items.forEach(function (item) {
+          if (!item) return;
+          var f = String(item.formula || "").trim();
+          var h = String(item.heat || "").trim();
+          if (f || h) pairs.push({ formula: f, heat: h });
+        });
+      } else if (data) {
+        var fLines = String(data.formula || "").split(/\r?\n/);
+        var hLines = String(data.heat || "").split(/\r?\n/);
+        var n = Math.max(fLines.length, hLines.length);
+        for (var i = 0; i < n; i++) {
+          var f = (fLines[i] || "").trim();
+          var h = (hLines[i] || "").trim();
+          if (f || h) pairs.push({ formula: f, heat: h });
+        }
+      }
+      if (!pairs.length) {
+        addRxnFormulaRow("", "", false);
+      } else {
+        pairs.forEach(function (p) { addRxnFormulaRow(p.formula, p.heat, false); });
+      }
+    }
+
+    function resetRxnFormulaRows() {
+      rxnRowsBox.innerHTML = "";
+      addRxnFormulaRow("", "", false);
+    }
+
+    form14._hydrateRxnRows = hydrateRxnFormulaRows;
+    form14._resetRxnRows = resetRxnFormulaRows;
+    form14._resetEdit = function () {
+      HTMLFormElement.prototype.reset.call(form14);
+      var kindOther = form14.querySelector('input[name="kind_other"]');
+      if (kindOther) kindOther.value = "";
+      var kindsSel = namedControl(form14, "kinds");
+      if (kindsSel) {
+        Array.prototype.forEach.call(kindsSel.options, function (opt) { opt.selected = false; });
+        if (kindsSel._refreshPick) kindsSel._refreshPick();
+      }
+      resetRxnFormulaRows();
+    };
+    if (rxnAddBtn) {
+      rxnAddBtn.addEventListener("click", function () {
+        addRxnFormulaRow("", "", true);
+      });
+    }
+    resetRxnFormulaRows();
   }
 
   // B6: filter SOPs (Ch 5), equipment & chemicals (Ch 10, Ch 12) by selected process(es)

@@ -185,7 +185,7 @@
         PsmModal.toast("目前已勾選不適用／無案件聲明，若要填寫請先取消上方勾選", true);
         return;
       }
-      if (form.hasAttribute("data-hide-until-edit")) form.hidden = false;
+      form.hidden = false;
       document.querySelectorAll(".lw-modal-backdrop.is-open").forEach(function (other) {
         if (other !== form._lwBackdrop) other.classList.remove("is-open");
       });

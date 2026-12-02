@@ -1361,3 +1361,61 @@ body.lw-modal-open .layout .ux-table-wrap :is(th, td) { position: static; }
   .lw-modal-dialog, .lw-modal-dialog.is-wide { width: 100%; max-height: 94vh; }
   .lw-modal-body { padding: 1rem; }
 }
+
+/* 表1.4-1 多條化學反應式編輯與清單換行顯示 */
+.rxn-formula-editor {
+  border: 1px solid var(--lw-border);
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 0.7rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.rxn-formula-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.3rem 0.75rem;
+}
+.rxn-formula-head strong { font-size: 0.86rem; color: #0f172a; }
+.rxn-formula-rows { display: flex; flex-direction: column; gap: 0.45rem; }
+.rxn-formula-row {
+  display: grid;
+  grid-template-columns: 2.3rem minmax(0, 1.35fr) minmax(0, 1fr) auto;
+  gap: 0.55rem;
+  align-items: end;
+  background: #fff;
+  border: 1px solid var(--lw-border);
+  border-radius: 6px;
+  padding: 0.45rem 0.65rem;
+}
+.rxn-formula-idx {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  border-radius: 6px;
+  background: var(--lw-blue-soft);
+  color: var(--lw-blue-dark);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.rxn-formula-row .rxn-field { min-width: 0; }
+.rxn-formula-row .rxn-field > span { font-size: 0.76rem; color: #475569; }
+.rxn-formula-row .rxn-remove-row { height: 36px; white-space: nowrap; align-self: end; }
+.rxn-formula-actions { display: flex; align-items: center; gap: 0.6rem; }
+.rxn-lines { display: flex; flex-direction: column; gap: 0.25rem; }
+.rxn-line { line-height: 1.45; }
+.rxn-idx {
+  display: inline-block;
+  min-width: 1.35em;
+  color: var(--lw-blue-dark);
+  font-weight: 700;
+}
+@media (max-width: 720px) {
+  .rxn-formula-row { grid-template-columns: 1fr; }
+  .rxn-formula-idx { width: 2.5rem; height: 26px; }
+  .rxn-formula-row .rxn-remove-row { justify-self: end; height: auto; }
+}
